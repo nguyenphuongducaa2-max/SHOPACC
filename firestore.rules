@@ -1,0 +1,267 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// 1. Collection accounts/{accountId} -> fields:
+//    - code: string (required, size 2..24, matches ^[A-Za-z0-9_-]+$)
+//    - title: string (required, size 3..140)
+//    - rank: string (required, enum of 9 Liên Quân Mobile ranked tiers)
+//    - price: int (required, 0..500000000)
+//    - originalPrice: int (required, 0..500000000)
+//    - heroesCount: int (required, 1..200)
+//    - skinsCount: int (required, 0..1000)
+//    - arcanaLevel: int (required, 0..120)
+//    - winRate: number (required, 0..100)
+//    - loginType: string (required, enum: 'Trắng thông tin', 'Garena sạch', 'Facebook sạch')
+//    - status: string (required, enum: 'available', 'reserved', 'sold')
+//    - featured: bool (required)
+//    - highlightSkins: list<string> (required, size <= 10, each string size 1..80)
+//    - coverImage: string (required, size 1..180000, /assets/..., https://..., or compressed data:image)
+//    - galleryImages: list<string> (required, size <= 3, each valid image ref size <= 180000)
+//    - description: string (required, size 0..2000)
+//    - ownerId: string (required, immutable on update, == request.auth.uid on create, size 1..128)
+//    - createdAt: timestamp (required, immutable on update, == request.time on create)
+//    - updatedAt: timestamp (required, == request.time on create/update)
+//
+// 2. Collection shop_config/{configId} (singleton ID: 'main') -> fields:
+//    - shopName: string (required, size 2..80)
+//    - tagline: string (required, size 0..160)
+//    - zaloUrl: string (required, size 8..300, https:// URL)
+//    - zaloDisplay: string (required, size 2..60)
+//    - messengerUrl: string (required, size 8..300, https:// URL)
+//    - messengerDisplay: string (required, size 2..80)
+//    - warrantyPolicy: string (required, size 0..600)
+//    - ownerId: string (required, immutable on update, == request.auth.uid on create, size 1..128)
+//    - createdAt: timestamp (required, immutable on update, == request.time on create)
+//    - updatedAt: timestamp (required, == request.time on create/update)
+//
+// Access Matrix:
+// - accounts/{accountId}:
+//   - get, list: any signed-in user (isAuthenticated(); public PII-free game catalog records; unauthenticated visitors read via server.js /api/catalog)
+//   - create: verified shop admin (isAdmin()) with ownerId == request.auth.uid, schema/bounds check, and server timestamps
+//   - update: verified shop admin (isAdmin()) with immutable ['ownerId', 'createdAt'], schema/bounds check, and updatedAt == request.time
+//   - delete: verified shop admin (isAdmin())
+// - shop_config/{configId}:
+//   - get: verified shop admin (isAdmin()) on configId == 'main' only
+//   - list: denied (false)
+//   - create: verified shop admin (isAdmin()) on configId == 'main' with ownerId == request.auth.uid, schema/bounds check, and server timestamps
+//   - update: verified shop admin (isAdmin()) on configId == 'main' with immutable ['ownerId', 'createdAt'], schema/bounds check, and updatedAt == request.time
+//   - delete: denied (false)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && request.auth.token.email == 'nguyenphuongducaa2@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidHttpsUrl(url) {
+      return url is string
+        && url.size() >= 8
+        && url.size() <= 300
+        && url.matches("^https://[A-Za-z0-9./:?&_=%+#~@-]+$");
+    }
+
+    function isValidImageRef(img) {
+      return img is string
+        && img.size() >= 1
+        && img.size() <= 180000
+        && (
+          img.matches("^/assets/[A-Za-z0-9._-]+$")
+          || img.matches("^https://[A-Za-z0-9./:?&_=%+#~@-]+$")
+          || img.matches("^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$")
+        );
+    }
+
+    function isValidGallery(imgs) {
+      return imgs is list
+        && imgs.size() <= 3
+        && (imgs.size() < 1 || isValidImageRef(imgs[0]))
+        && (imgs.size() < 2 || isValidImageRef(imgs[1]))
+        && (imgs.size() < 3 || isValidImageRef(imgs[2]));
+    }
+
+    function isValidSkinTag(tag) {
+      return tag is string
+        && tag.size() >= 1
+        && tag.size() <= 80;
+    }
+
+    function isValidSkinList(skins) {
+      return skins is list
+        && skins.size() <= 10
+        && (skins.size() < 1 || isValidSkinTag(skins[0]))
+        && (skins.size() < 2 || isValidSkinTag(skins[1]))
+        && (skins.size() < 3 || isValidSkinTag(skins[2]))
+        && (skins.size() < 4 || isValidSkinTag(skins[3]))
+        && (skins.size() < 5 || isValidSkinTag(skins[4]))
+        && (skins.size() < 6 || isValidSkinTag(skins[5]))
+        && (skins.size() < 7 || isValidSkinTag(skins[6]))
+        && (skins.size() < 8 || isValidSkinTag(skins[7]))
+        && (skins.size() < 9 || isValidSkinTag(skins[8]))
+        && (skins.size() < 10 || isValidSkinTag(skins[9]));
+    }
+
+    function isValidAccount(data) {
+      let allowedKeys = [
+        'code',
+        'title',
+        'rank',
+        'price',
+        'originalPrice',
+        'heroesCount',
+        'skinsCount',
+        'arcanaLevel',
+        'winRate',
+        'loginType',
+        'status',
+        'featured',
+        'highlightSkins',
+        'coverImage',
+        'galleryImages',
+        'description',
+        'ownerId',
+        'createdAt',
+        'updatedAt'
+      ];
+      return hasRequiredFields(allowedKeys)
+        && hasOnlyAllowedFields(allowedKeys)
+        && data.code is string
+        && data.code.size() >= 2
+        && data.code.size() <= 24
+        && data.code.matches("^[A-Za-z0-9_-]+$")
+        && data.title is string
+        && data.title.size() >= 3
+        && data.title.size() <= 140
+        && data.rank is string
+        && data.rank in [
+          'Đồng',
+          'Bạc',
+          'Vàng',
+          'Bạch Kim',
+          'Kim Cương',
+          'Tinh Anh',
+          'Cao Thủ',
+          'Chiến Tướng',
+          'Thách Đấu'
+        ]
+        && data.price is int
+        && data.price >= 0
+        && data.price <= 500000000
+        && data.originalPrice is int
+        && data.originalPrice >= 0
+        && data.originalPrice <= 500000000
+        && data.heroesCount is int
+        && data.heroesCount >= 1
+        && data.heroesCount <= 200
+        && data.skinsCount is int
+        && data.skinsCount >= 0
+        && data.skinsCount <= 1000
+        && data.arcanaLevel is int
+        && data.arcanaLevel >= 0
+        && data.arcanaLevel <= 120
+        && data.winRate is number
+        && data.winRate >= 0
+        && data.winRate <= 100
+        && data.loginType is string
+        && data.loginType in ['Trắng thông tin', 'Garena sạch', 'Facebook sạch']
+        && data.status is string
+        && data.status in ['available', 'reserved', 'sold']
+        && data.featured is bool
+        && isValidSkinList(data.highlightSkins)
+        && isValidImageRef(data.coverImage)
+        && isValidGallery(data.galleryImages)
+        && data.description is string
+        && data.description.size() <= 2000
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidShopConfig(data) {
+      let allowedKeys = [
+        'shopName',
+        'tagline',
+        'zaloUrl',
+        'zaloDisplay',
+        'messengerUrl',
+        'messengerDisplay',
+        'warrantyPolicy',
+        'ownerId',
+        'createdAt',
+        'updatedAt'
+      ];
+      return hasRequiredFields(allowedKeys)
+        && hasOnlyAllowedFields(allowedKeys)
+        && data.shopName is string
+        && data.shopName.size() >= 2
+        && data.shopName.size() <= 80
+        && data.tagline is string
+        && data.tagline.size() <= 160
+        && isValidHttpsUrl(data.zaloUrl)
+        && data.zaloDisplay is string
+        && data.zaloDisplay.size() >= 2
+        && data.zaloDisplay.size() <= 60
+        && isValidHttpsUrl(data.messengerUrl)
+        && data.messengerDisplay is string
+        && data.messengerDisplay.size() >= 2
+        && data.messengerDisplay.size() <= 80
+        && data.warrantyPolicy is string
+        && data.warrantyPolicy.size() <= 600
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /accounts/{accountId} {
+      allow get, list: if isAuthenticated();
+      allow create: if isAdmin()
+        && isValidAccount(request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidAccount(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    match /shop_config/{configId} {
+      allow get: if configId == 'main' && isAdmin();
+      allow list: if false;
+      allow create: if configId == 'main'
+        && isAdmin()
+        && isValidShopConfig(request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if configId == 'main'
+        && isAdmin()
+        && isValidShopConfig(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

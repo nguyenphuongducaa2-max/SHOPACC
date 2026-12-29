@@ -1,0 +1,23 @@
+node_modules/
+.env
+.env.*
+*.log
+.DS_Store
+
+# Remote VM / home directory files
+/.android/
+/.config/
+/.gemini/
+/.gradle/
+/.npm/
+/.bun/
+/.local/
+/.ssh/
+/.bash_history
+/.bash_logout
+/.bashrc
+/.profile
+/.lesshst
+/.viminfo
+/.wget-hsts
+/.gitconfig

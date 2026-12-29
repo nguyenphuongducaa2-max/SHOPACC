@@ -1,0 +1,21 @@
+{
+  "name": "lienquan-acc-showcase",
+  "version": "1.0.0",
+  "description": "Trang trưng bày và quản lý danh mục Acc Liên Quân Mobile",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --format=esm --minify --target=es2020 --outfile=public/bundle.js",
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "firebase-admin": "^13.2.0"
+  },
+  "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "0.0.2",
+    "esbuild": "^0.25.0",
+    "eslint": "^9.0.0",
+    "firebase": "^11.4.0"
+  }
+}
