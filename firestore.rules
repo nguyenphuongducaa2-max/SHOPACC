@@ -15,8 +15,8 @@ rules_version = '2';
 //    - status: string (required, enum: 'available', 'reserved', 'sold')
 //    - featured: bool (required)
 //    - highlightSkins: list<string> (required, size <= 10, each string size 1..80)
-//    - coverImage: string (required, size 1..180000, /assets/..., https://..., or compressed data:image)
-//    - galleryImages: list<string> (required, size <= 3, each valid image ref size <= 180000)
+//    - coverImage: string (required, size 1..180000, /api/images/..., /assets/..., https://..., or legacy data:image)
+//    - galleryImages: list<string> (required, size <= 6, each valid image ref size <= 180000)
 //    - description: string (required, size 0..2000)
 //    - ownerId: string (required, immutable on update, == request.auth.uid on create, size 1..128)
 //    - createdAt: timestamp (required, immutable on update, == request.time on create)
@@ -34,6 +34,10 @@ rules_version = '2';
 //    - createdAt: timestamp (required, immutable on update, == request.time on create)
 //    - updatedAt: timestamp (required, == request.time on create/update)
 //
+// 3. Collection account_images/{imageId} and subcollection chunks/{chunkId}:
+//    - Server-owned binary HD image storage written exclusively by server.js (Admin SDK after verifyIdToken + admin check)
+//      and served via GET /api/images/:imageId. All direct client reads and writes are denied.
+//
 // Access Matrix:
 // - accounts/{accountId}:
 //   - get, list: any signed-in user (isAuthenticated(); public PII-free game catalog records; unauthenticated visitors read via server.js /api/catalog)
@@ -46,6 +50,8 @@ rules_version = '2';
 //   - create: verified shop admin (isAdmin()) on configId == 'main' with ownerId == request.auth.uid, schema/bounds check, and server timestamps
 //   - update: verified shop admin (isAdmin()) on configId == 'main' with immutable ['ownerId', 'createdAt'], schema/bounds check, and updatedAt == request.time
 //   - delete: denied (false)
+// - account_images/{imageId} & account_images/{imageId}/chunks/{chunkId}:
+//   - read, write: denied (false; server-owned via Admin SDK only)
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -83,7 +89,8 @@ service cloud.firestore {
         && img.size() >= 1
         && img.size() <= 180000
         && (
-          img.matches("^/assets/[A-Za-z0-9._-]+$")
+          img.matches("^/api/images/[A-Za-z0-9_-]{8,48}$")
+          || img.matches("^/assets/[A-Za-z0-9._-]+$")
           || img.matches("^https://[A-Za-z0-9./:?&_=%+#~@-]+$")
           || img.matches("^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$")
         );
@@ -91,10 +98,13 @@ service cloud.firestore {
 
     function isValidGallery(imgs) {
       return imgs is list
-        && imgs.size() <= 3
+        && imgs.size() <= 6
         && (imgs.size() < 1 || isValidImageRef(imgs[0]))
         && (imgs.size() < 2 || isValidImageRef(imgs[1]))
-        && (imgs.size() < 3 || isValidImageRef(imgs[2]));
+        && (imgs.size() < 3 || isValidImageRef(imgs[2]))
+        && (imgs.size() < 4 || isValidImageRef(imgs[3]))
+        && (imgs.size() < 5 || isValidImageRef(imgs[4]))
+        && (imgs.size() < 6 || isValidImageRef(imgs[5]));
     }
 
     function isValidSkinTag(tag) {
@@ -262,6 +272,14 @@ service cloud.firestore {
         && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
         && request.resource.data.updatedAt == request.time;
       allow delete: if false;
+    }
+
+    match /account_images/{imageId} {
+      allow read, write: if false;
+
+      match /chunks/{chunkId} {
+        allow read, write: if false;
+      }
     }
   }
 }

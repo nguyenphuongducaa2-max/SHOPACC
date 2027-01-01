@@ -65,12 +65,12 @@
         },
         "coverImage": {
           "type": "string",
-          "description": "Cover artwork path (/assets/...), HTTPS URL, or compressed data URL.",
+          "description": "HD image path (/api/images/... or /assets/...), HTTPS URL, or legacy data URL.",
           "maxLength": 180000
         },
         "galleryImages": {
           "type": "array",
-          "description": "Additional in-game screenshots (up to 3 items, each <= 180000 chars)."
+          "description": "Additional high-resolution in-game screenshots (up to 6 items)."
         },
         "description": {
           "type": "string",
@@ -130,7 +130,7 @@
         },
         "zaloUrl": {
           "type": "string",
-          "description": "HTTPS Zalo contact URL (e.g. https://zalo.me/0901234567).",
+          "description": "HTTPS Zalo contact URL (e.g. https://zalo.me/0374173848).",
           "maxLength": 300
         },
         "zaloDisplay": {
@@ -140,7 +140,7 @@
         },
         "messengerUrl": {
           "type": "string",
-          "description": "HTTPS Facebook Messenger URL (e.g. https://m.me/yourshop).",
+          "description": "HTTPS Facebook Messenger URL.",
           "maxLength": 300
         },
         "messengerDisplay": {
@@ -179,6 +179,48 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "AccountImage": {
+      "title": "High-Resolution Account Image Binary",
+      "description": "Server-owned binary image metadata and optional inline Bytes payload managed exclusively by server.js via Admin SDK.",
+      "type": "object",
+      "properties": {
+        "mimeType": {
+          "type": "string",
+          "description": "Validated image MIME type (image/jpeg, image/png, image/webp).",
+          "maxLength": 32
+        },
+        "size": {
+          "type": "number",
+          "description": "Total raw image size in bytes (up to 3 MiB)."
+        },
+        "chunkCount": {
+          "type": "number",
+          "description": "Number of binary chunks (1 if stored inline, >1 if stored in chunks subcollection)."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the verified admin who uploaded the image.",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Firestore timestamp when uploaded."
+        }
+      },
+      "required": ["mimeType", "size", "chunkCount", "ownerId", "createdAt"]
+    },
+    "AccountImageChunk": {
+      "title": "High-Resolution Image Binary Chunk",
+      "description": "Server-owned binary chunk (<= 750 KiB) for images larger than a single Firestore document payload.",
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "number",
+          "description": "Zero-based sequential chunk index."
+        }
+      },
+      "required": ["index"]
     }
   },
   "firestore": {
@@ -189,6 +231,14 @@
     "/shop_config/{configId}": {
       "schema": "ShopConfig",
       "description": "Singleton shop settings document (configId == main) managed by the shop administrator."
+    },
+    "/account_images/{imageId}": {
+      "schema": "AccountImage",
+      "description": "Server-owned HD binary images uploaded via POST /api/admin/upload-image and served via GET /api/images/:imageId."
+    },
+    "/account_images/{imageId}/chunks/{chunkId}": {
+      "schema": "AccountImageChunk",
+      "description": "Server-owned binary chunks for HD images > 750 KiB."
     }
   }
 }

@@ -1421,44 +1421,98 @@ a {
   background: rgba(4, 6, 9, 0.96);
   display: grid;
   place-items: center;
-  padding: 1.5rem;
+  padding: 3.5rem 1rem 1.25rem;
+}
+
+.lightbox-toolbar {
+  position: fixed;
+  top: 0.85rem;
+  right: 1rem;
+  z-index: 115;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.lightbox-tool-btn {
+  height: 40px;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(15, 18, 25, 0.88);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lightbox-tool-btn:hover,
+.lightbox-tool-btn.is-active {
+  border-color: var(--gold-400);
+  color: var(--gold-400);
 }
 
 .lightbox-figure {
   margin: 0;
-  max-width: min(1280px, 94vw);
-  max-height: 88vh;
+  width: min(1280px, 95vw);
+  max-height: calc(100vh - 5rem);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
+}
+
+.lightbox-scroll-stage {
+  width: 100%;
+  max-height: calc(100vh - 7.5rem);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+
+.lightbox-backdrop.is-zoomed .lightbox-scroll-stage {
+  display: block;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  cursor: grab;
 }
 
 .lightbox-figure img {
   max-width: 100%;
-  max-height: 80vh;
+  max-height: calc(100vh - 7.5rem);
   object-fit: contain;
   border-radius: var(--radius-sm);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+  cursor: zoom-in;
+  transition: transform 0.16s ease;
+}
+
+.lightbox-backdrop.is-zoomed .lightbox-figure img {
+  max-width: none;
+  max-height: none;
+  width: 200%;
+  height: auto;
+  cursor: zoom-out;
 }
 
 .lightbox-figure figcaption {
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   color: var(--text-secondary);
+  text-align: center;
 }
 
 .lightbox-close-btn {
-  position: fixed;
-  top: 1rem;
-  right: 1rem;
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(15, 18, 25, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(15, 18, 25, 0.88);
   color: #ffffff;
-  font-size: 1.1rem;
+  font-size: 1.05rem;
   cursor: pointer;
+  display: grid;
+  place-items: center;
 }
 
 .lightbox-arrow {
@@ -1773,18 +1827,29 @@ a {
   flex-wrap: wrap;
 }
 
-.upload-row input[type='url'] {
+.upload-row input[type='url'],
+.upload-row input[type='text'] {
   flex: 1;
-  min-width: 200px;
+  min-width: 190px;
 }
 
 .upload-label {
   cursor: pointer;
 }
 
+.upload-meta-hint {
+  margin: 0.2rem 0 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.upload-meta-hint.is-success {
+  color: hsl(156, 72%, 62%);
+}
+
 .image-preview-box {
   margin-top: 0.42rem;
-  width: 184px;
+  width: 210px;
   aspect-ratio: 16 / 9;
   border-radius: var(--radius-sm);
   overflow: hidden;
@@ -1805,7 +1870,8 @@ a {
 }
 
 .gallery-preview-item {
-  width: 106px;
+  position: relative;
+  width: 112px;
   aspect-ratio: 16 / 9;
   border-radius: 6px;
   overflow: hidden;
@@ -1816,6 +1882,27 @@ a {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.gallery-remove-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(10, 12, 16, 0.86);
+  color: #ffffff;
+  font-size: 0.72rem;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.gallery-remove-btn:hover {
+  background: var(--crimson-400);
 }
 
 .checkbox-label {

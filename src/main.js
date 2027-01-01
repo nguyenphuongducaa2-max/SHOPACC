@@ -452,6 +452,21 @@ function renderCatalog() {
     .join('');
 }
 
+function setLightboxZoom(zoomed) {
+  const lightbox = document.getElementById('image-lightbox');
+  const zoomBtn = document.getElementById('lightbox-zoom-btn');
+  const stage = document.getElementById('lightbox-scroll-stage');
+  if (!lightbox) return;
+  lightbox.classList.toggle('is-zoomed', zoomed);
+  if (zoomBtn) {
+    zoomBtn.classList.toggle('is-active', zoomed);
+    zoomBtn.textContent = zoomed ? 'Thu gọn 1x' : 'Zoom 2x';
+  }
+  if (!zoomed && stage) {
+    stage.scrollTo({ top: 0, left: 0 });
+  }
+}
+
 function setActiveGallerySlide(index) {
   const images = state.activeGalleryImages;
   if (!images.length) return;
@@ -468,15 +483,16 @@ function setActiveGallerySlide(index) {
     btn.classList.toggle('is-active', idx === wrapped);
   });
 
-  // Sync fullscreen lightbox if open
+  // Sync fullscreen lightbox if open and reset zoom on slide switch
   const lightbox = document.getElementById('image-lightbox');
   if (lightbox && !lightbox.hidden) {
+    setLightboxZoom(false);
     const lbImg = document.getElementById('lightbox-img');
     const lbCap = document.getElementById('lightbox-caption');
     if (lbImg) lbImg.src = images[wrapped];
     if (lbCap) {
       const acc = state.accounts.find((a) => a.id === state.activeDetailId);
-      lbCap.textContent = `${acc ? `#${acc.code} — ` : ''}Ảnh ${wrapped + 1} / ${images.length}`;
+      lbCap.textContent = `${acc ? `#${acc.code} — ` : ''}Ảnh ${wrapped + 1} / ${images.length} • Bấm vào ảnh để Zoom 2x`;
     }
   }
 }
@@ -492,6 +508,7 @@ function openImageLightbox() {
   if (prevBtn) prevBtn.hidden = !hasMulti;
   if (nextBtn) nextBtn.hidden = !hasMulti;
 
+  setLightboxZoom(false);
   lightbox.hidden = false;
   setActiveGallerySlide(state.activeGalleryIndex);
 }
@@ -917,6 +934,40 @@ function updateCoverPreview(src) {
   }
 }
 
+const MAX_GALLERY_IMAGES = 6;
+const MAX_UPLOAD_BYTES = Math.floor(2.8 * 1024 * 1024); // 2.8 MiB original/HD upload cap
+
+let pendingUploadsCount = 0;
+
+function setUploadingDelta(delta) {
+  pendingUploadsCount = Math.max(0, pendingUploadsCount + delta);
+  const saveBtn = document.getElementById('save-account-btn');
+  if (saveBtn) {
+    saveBtn.disabled = pendingUploadsCount > 0;
+    saveBtn.textContent =
+      pendingUploadsCount > 0 ? 'Đang tải ảnh gốc HD...' : 'Lưu Tài Khoản Lên Web';
+  }
+}
+
+function formatBytesMb(bytes) {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  return `${Math.round(bytes / 1024)} KB`;
+}
+
+function setUploadMeta(id, text, isSuccess = false) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (!text) {
+    el.hidden = true;
+    el.textContent = '';
+    el.classList.remove('is-success');
+  } else {
+    el.hidden = false;
+    el.textContent = text;
+    el.classList.toggle('is-success', isSuccess);
+  }
+}
+
 function renderGalleryPreview() {
   const strip = document.getElementById('gallery-preview-strip');
   if (!strip) return;
@@ -925,6 +976,14 @@ function renderGalleryPreview() {
       (img, i) => `
       <div class="gallery-preview-item" title="Ảnh phụ ${i + 1}">
         <img src="${escapeHtml(img)}" alt="Ảnh phụ ${i + 1}" />
+        <button
+          type="button"
+          class="gallery-remove-btn"
+          data-remove-gallery-idx="${i}"
+          aria-label="Xoá ảnh phụ ${i + 1}"
+        >
+          ✕
+        </button>
       </div>
     `
     )
@@ -933,6 +992,11 @@ function renderGalleryPreview() {
 
 function resetEditorForm(existingAcc = null) {
   setAdminAlert('');
+  setUploadMeta(
+    'cover-upload-meta',
+    'Giữ nguyên ảnh gốc sắc nét (tối đa 2.8 MB/ảnh; ảnh lớn hơn tự tối ưu 2K WebP).'
+  );
+  setUploadMeta('gallery-upload-meta', '');
   const titleEl = document.getElementById('editor-form-title');
   const setVal = (id, v) => {
     const el = document.getElementById(id);
@@ -958,7 +1022,7 @@ function resetEditorForm(existingAcc = null) {
     const feat = document.getElementById('acc-featured');
     if (feat) feat.checked = Boolean(existingAcc.featured);
     updateCoverPreview(existingAcc.coverImage || '/assets/skin-cyber-gold.jpg');
-    state.editorGallery = [...(existingAcc.galleryImages || [])].slice(0, 3);
+    state.editorGallery = [...(existingAcc.galleryImages || [])].slice(0, MAX_GALLERY_IMAGES);
     renderGalleryPreview();
   } else {
     const nextNum = 8800 + state.accounts.length + 1;
@@ -985,46 +1049,118 @@ function resetEditorForm(existingAcc = null) {
   }
 }
 
-async function compressImageFile(file) {
+function loadImageDimensions(file) {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Không thể đọc tệp hình ảnh.'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('Định dạng ảnh không hợp lệ.'));
-      img.onload = () => {
-        const maxW = 920;
-        const maxH = 540;
-        let { width, height } = img;
-        const ratio = Math.min(maxW / width, maxH / height, 1);
-        width = Math.round(width * ratio);
-        height = Math.round(height * ratio);
-
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-
-        let dataUrl = canvas.toDataURL('image/jpeg', 0.72);
-        if (dataUrl.length > 165000) {
-          dataUrl = canvas.toDataURL('image/jpeg', 0.52);
-        }
-        if (dataUrl.length > 175000) {
-          reject(new Error('Ảnh quá lớn sau khi nén, vui lòng chọn ảnh nhẹ hơn.'));
-          return;
-        }
-        resolve(dataUrl);
-      };
-      img.src = String(reader.result);
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve({ img, width: img.naturalWidth, height: img.naturalHeight });
     };
-    reader.readAsDataURL(file);
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Định dạng ảnh không hợp lệ.'));
+    };
+    img.src = objectUrl;
   });
+}
+
+function canvasToBlob(canvas, mime, quality) {
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), mime, quality);
+  });
+}
+
+async function prepareHighQualityImageBlob(file) {
+  const allowedDirectMimes = ['image/jpeg', 'image/png', 'image/webp'];
+  const { img, width: origW, height: origH } = await loadImageDimensions(file);
+
+  // Preserve 100% original file untouched whenever <= 2.8 MB (zero quality loss!)
+  if (allowedDirectMimes.includes(file.type) && file.size <= MAX_UPLOAD_BYTES) {
+    return {
+      blob: file,
+      width: origW,
+      height: origH,
+      original: true,
+    };
+  }
+
+  // Only for oversized > 2.8 MB files: keep up to 2560px (2K QHD) with high-quality WebP/JPEG
+  const maxLongEdge = 2560;
+  const scale = Math.min(maxLongEdge / Math.max(origW, origH), 1);
+  const targetW = Math.max(1, Math.round(origW * scale));
+  const targetH = Math.max(1, Math.round(origH * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = targetW;
+  canvas.height = targetH;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, targetW, targetH);
+
+  const attempts = [
+    ['image/webp', 0.94],
+    ['image/webp', 0.88],
+    ['image/jpeg', 0.93],
+    ['image/webp', 0.82],
+    ['image/jpeg', 0.86],
+  ];
+
+  for (const [mime, q] of attempts) {
+    const blob = await canvasToBlob(canvas, mime, q);
+    if (blob && blob.size <= MAX_UPLOAD_BYTES && allowedDirectMimes.includes(blob.type)) {
+      return {
+        blob,
+        width: targetW,
+        height: targetH,
+        original: false,
+      };
+    }
+  }
+
+  throw new Error('Ảnh vượt quá dung lượng tối đa 2.8 MB. Hãy chọn ảnh nhẹ hơn một chút.');
+}
+
+async function uploadHighQualityImage(file) {
+  if (!auth.currentUser) {
+    const signedIn = await triggerGoogleSignIn();
+    if (!signedIn) throw new Error('Vui lòng đăng nhập Google trước khi tải ảnh.');
+  }
+  if (!isAdminUser(auth.currentUser)) {
+    throw new Error('Chỉ tài khoản Chủ Shop mới có quyền tải ảnh.');
+  }
+
+  const prepared = await prepareHighQualityImageBlob(file);
+  const token = await auth.currentUser.getIdToken();
+
+  const res = await fetch('/api/admin/upload-image', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': prepared.blob.type || 'application/octet-stream',
+    },
+    body: prepared.blob,
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.url) {
+    throw new Error(data.error || 'Không thể tải ảnh chất lượng cao lên máy chủ.');
+  }
+
+  return {
+    url: data.url,
+    width: prepared.width,
+    height: prepared.height,
+    bytes: data.bytes || prepared.blob.size,
+    original: prepared.original,
+  };
 }
 
 function isValidImageString(val) {
   if (typeof val !== 'string' || val.length < 1 || val.length > 180000) return false;
   return (
+    /^\/api\/images\/[A-Za-z0-9_-]{8,48}$/.test(val) ||
     /^\/assets\/[a-zA-Z0-9._-]+$/.test(val) ||
     /^https:\/\/.+/.test(val) ||
     /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(val)
@@ -1034,6 +1170,11 @@ function isValidImageString(val) {
 async function handleSaveAccount(e) {
   e.preventDefault();
   setAdminAlert('');
+
+  if (pendingUploadsCount > 0) {
+    setAdminAlert('Đang tải ảnh gốc HD lên máy chủ, vui lòng chờ vài giây rồi bấm Lưu.');
+    return;
+  }
 
   if (!auth.currentUser) {
     const signedIn = await triggerGoogleSignIn();
@@ -1076,7 +1217,7 @@ async function handleSaveAccount(e) {
 
   const manualUrl = document.getElementById('acc-cover-url').value.trim();
   const coverImage = manualUrl || state.editorCover || '/assets/skin-cyber-gold.jpg';
-  const galleryImages = state.editorGallery.filter(isValidImageString).slice(0, 3);
+  const galleryImages = state.editorGallery.filter(isValidImageString).slice(0, MAX_GALLERY_IMAGES);
 
   if (!/^[A-Za-z0-9_-]{2,24}$/.test(rawCode)) {
     setAdminAlert('Mã Acc chỉ gồm chữ, số, dấu gạch ngang (2–24 ký tự, ví dụ LQ-8809).');
@@ -1547,9 +1688,18 @@ function wireEvents() {
   // Fullscreen image lightbox controls
   const lightbox = document.getElementById('image-lightbox');
   const closeLightbox = () => {
+    setLightboxZoom(false);
     if (lightbox) lightbox.hidden = true;
   };
   document.getElementById('close-lightbox-btn')?.addEventListener('click', closeLightbox);
+  document.getElementById('lightbox-zoom-btn')?.addEventListener('click', () => {
+    if (!lightbox) return;
+    setLightboxZoom(!lightbox.classList.contains('is-zoomed'));
+  });
+  document.getElementById('lightbox-img')?.addEventListener('click', () => {
+    if (!lightbox) return;
+    setLightboxZoom(!lightbox.classList.contains('is-zoomed'));
+  });
   document.getElementById('lightbox-prev-btn')?.addEventListener('click', () => {
     setActiveGallerySlide(state.activeGalleryIndex - 1);
   });
@@ -1664,35 +1814,88 @@ function wireEvents() {
 
   document.getElementById('acc-cover-file')?.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+    setAdminAlert('');
+    setUploadingDelta(1);
+    setUploadMeta('cover-upload-meta', 'Đang tải ảnh bìa chất lượng cao lên máy chủ...');
     try {
-      const dataUrl = await compressImageFile(file);
-      updateCoverPreview(dataUrl);
-      showToast('Đã nén và nạp ảnh bìa từ máy!');
+      const uploaded = await uploadHighQualityImage(file);
+      updateCoverPreview(uploaded.url);
+      const tag = uploaded.original ? 'Ảnh gốc 100%' : 'Ảnh 2K HD';
+      setUploadMeta(
+        'cover-upload-meta',
+        `✓ ${tag} • ${uploaded.width}×${uploaded.height} • ${formatBytesMb(uploaded.bytes)}`,
+        true
+      );
+      showToast(`Đã tải ảnh bìa sắc nét (${uploaded.width}×${uploaded.height})!`);
     } catch (err) {
       setAdminAlert(err.message);
+      setUploadMeta(
+        'cover-upload-meta',
+        'Giữ nguyên ảnh gốc sắc nét (tối đa 2.8 MB/ảnh; ảnh lớn hơn tự tối ưu 2K WebP).'
+      );
+    } finally {
+      setUploadingDelta(-1);
     }
   });
 
   document.getElementById('acc-gallery-files')?.addEventListener('change', async (e) => {
-    const files = Array.from(e.target.files || []).slice(0, 3);
+    const remainingSlots = Math.max(0, MAX_GALLERY_IMAGES - state.editorGallery.length);
+    const files = Array.from(e.target.files || []).slice(0, remainingSlots || MAX_GALLERY_IMAGES);
+    e.target.value = '';
     if (files.length === 0) return;
+    if (remainingSlots === 0) {
+      setAdminAlert(`Đã đủ tối đa ${MAX_GALLERY_IMAGES} ảnh chi tiết. Hãy xoá bớt ảnh cũ trước khi thêm.`);
+      return;
+    }
+
+    setAdminAlert('');
+    setUploadingDelta(1);
     try {
-      const compressed = [];
+      let done = 0;
       for (const f of files) {
-        compressed.push(await compressImageFile(f));
+        setUploadMeta('gallery-upload-meta', `Đang tải ảnh chi tiết HD (${done + 1}/${files.length})...`);
+        const uploaded = await uploadHighQualityImage(f);
+        state.editorGallery.push(uploaded.url);
+        state.editorGallery = state.editorGallery.slice(0, MAX_GALLERY_IMAGES);
+        renderGalleryPreview();
+        done += 1;
       }
-      state.editorGallery = compressed.slice(0, 3);
-      renderGalleryPreview();
-      showToast(`Đã nạp ${compressed.length} ảnh chi tiết!`);
+      setUploadMeta(
+        'gallery-upload-meta',
+        `✓ Đã tải ${done} ảnh chi tiết chất lượng cao (${state.editorGallery.length}/${MAX_GALLERY_IMAGES} ảnh).`,
+        true
+      );
+      showToast(`Đã tải xong ${done} ảnh chi tiết HD!`);
     } catch (err) {
       setAdminAlert(err.message);
+      setUploadMeta('gallery-upload-meta', '');
+    } finally {
+      setUploadingDelta(-1);
+    }
+  });
+
+  document.getElementById('gallery-preview-strip')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-remove-gallery-idx]');
+    if (!btn) return;
+    const idx = Number(btn.getAttribute('data-remove-gallery-idx'));
+    if (Number.isInteger(idx) && idx >= 0 && idx < state.editorGallery.length) {
+      state.editorGallery.splice(idx, 1);
+      renderGalleryPreview();
+      setUploadMeta(
+        'gallery-upload-meta',
+        state.editorGallery.length > 0
+          ? `Hiện có ${state.editorGallery.length}/${MAX_GALLERY_IMAGES} ảnh chi tiết.`
+          : ''
+      );
     }
   });
 
   document.getElementById('clear-gallery-btn')?.addEventListener('click', () => {
     state.editorGallery = [];
     renderGalleryPreview();
+    setUploadMeta('gallery-upload-meta', '');
   });
 
   // Seed demo accounts via backend verified route

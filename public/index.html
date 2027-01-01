@@ -335,14 +335,24 @@
       aria-label="Xem phóng to ảnh tài khoản"
       hidden
     >
-      <button
-        type="button"
-        class="lightbox-close-btn"
-        id="close-lightbox-btn"
-        aria-label="Đóng phóng to"
-      >
-        ✕
-      </button>
+      <div class="lightbox-toolbar">
+        <button
+          type="button"
+          class="lightbox-tool-btn"
+          id="lightbox-zoom-btn"
+          aria-label="Phóng to 2x"
+        >
+          Zoom 2x
+        </button>
+        <button
+          type="button"
+          class="lightbox-close-btn"
+          id="close-lightbox-btn"
+          aria-label="Đóng phóng to"
+        >
+          ✕
+        </button>
+      </div>
       <button
         type="button"
         class="lightbox-arrow lightbox-arrow--prev"
@@ -351,8 +361,10 @@
       >
         ‹
       </button>
-      <figure class="lightbox-figure">
-        <img id="lightbox-img" src="" alt="Ảnh phóng to tài khoản" />
+      <figure class="lightbox-figure" id="lightbox-figure">
+        <div class="lightbox-scroll-stage" id="lightbox-scroll-stage">
+          <img id="lightbox-img" src="" alt="Ảnh phóng to tài khoản" />
+        </div>
         <figcaption id="lightbox-caption"></figcaption>
       </figure>
       <button
@@ -624,7 +636,7 @@
                   </div>
 
                   <div class="form-group form-group--full">
-                    <label>Ảnh bìa Acc (Chọn ảnh mẫu, tải ảnh từ máy hoặc dán link HTTPS)</label>
+                    <label>Ảnh bìa Acc (Tải ảnh gốc HD từ máy, chọn mẫu hoặc dán link HTTPS)</label>
                     <div class="preset-picker" id="cover-preset-picker">
                       <button
                         type="button"
@@ -653,12 +665,12 @@
                     </div>
                     <div class="upload-row">
                       <input
-                        type="url"
+                        type="text"
                         id="acc-cover-url"
-                        placeholder="/assets/skin-cyber-gold.jpg hoặc https://..."
+                        placeholder="/api/images/... hoặc https://..."
                       />
                       <label class="btn btn-outline-gold btn-sm upload-label" for="acc-cover-file">
-                        Tải ảnh từ máy
+                        Tải ảnh gốc HD
                       </label>
                       <input
                         type="file"
@@ -667,6 +679,9 @@
                         hidden
                       />
                     </div>
+                    <p class="upload-meta-hint" id="cover-upload-meta">
+                      Giữ nguyên ảnh gốc sắc nét (tối đa 2.8 MB/ảnh; ảnh lớn hơn tự tối ưu 2K WebP).
+                    </p>
                     <div class="image-preview-box" id="cover-preview-box" hidden>
                       <img id="cover-preview-img" src="" alt="Xem trước ảnh bìa" />
                     </div>
@@ -674,11 +689,11 @@
 
                   <div class="form-group form-group--full">
                     <label for="acc-gallery-files">
-                      Ảnh chụp chi tiết trong game (Tối đa 3 ảnh: Tủ đồ, Tướng, Bảng ngọc)
+                      Ảnh chụp chi tiết trong game (Tối đa 6 ảnh HD: Tủ đồ, Tướng, Skin, Bảng ngọc)
                     </label>
                     <div class="upload-row">
                       <label class="btn btn-ghost btn-sm upload-label" for="acc-gallery-files">
-                        + Chọn ảnh chụp màn hình từ máy
+                        + Thêm ảnh HD từ máy
                       </label>
                       <input
                         type="file"
@@ -692,9 +707,10 @@
                         class="btn btn-ghost btn-sm"
                         id="clear-gallery-btn"
                       >
-                        Xoá ảnh phụ
+                        Xoá tất cả ảnh phụ
                       </button>
                     </div>
+                    <p class="upload-meta-hint" id="gallery-upload-meta" hidden></p>
                     <div class="gallery-preview-strip" id="gallery-preview-strip"></div>
                   </div>
 

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -398,6 +399,199 @@ app.post('/api/admin/seed-demo', async (req, res) => {
   }
 });
 
+const MAX_IMAGE_BYTES = 3 * 1024 * 1024; // 3 MiB raw binary per image (full HD / 2K quality)
+const FIRESTORE_CHUNK_BYTES = 750 * 1024; // 750 KiB binary per Firestore document (well below 1 MiB cap)
+const IMAGE_CACHE_MAX_BYTES = 48 * 1024 * 1024; // 48 MiB in-memory LRU cache
+
+const imageCache = new Map();
+let imageCacheTotalBytes = 0;
+
+function cacheSetImage(id, entry) {
+  if (entry.buffer.length > 8 * 1024 * 1024) return;
+  if (imageCache.has(id)) {
+    imageCacheTotalBytes -= imageCache.get(id).buffer.length;
+    imageCache.delete(id);
+  }
+  while (imageCacheTotalBytes + entry.buffer.length > IMAGE_CACHE_MAX_BYTES && imageCache.size > 0) {
+    const oldestKey = imageCache.keys().next().value;
+    const oldest = imageCache.get(oldestKey);
+    imageCacheTotalBytes -= oldest.buffer.length;
+    imageCache.delete(oldestKey);
+  }
+  imageCache.set(id, entry);
+  imageCacheTotalBytes += entry.buffer.length;
+}
+
+function cacheGetImage(id) {
+  const entry = imageCache.get(id);
+  if (!entry) return null;
+  imageCache.delete(id);
+  imageCache.set(id, entry);
+  return entry;
+}
+
+function detectImageMime(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a
+  ) {
+    return 'image/png';
+  }
+  // WebP: RIFF....WEBP
+  if (
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return 'image/webp';
+  }
+  return null;
+}
+
+function toNodeBuffer(val) {
+  if (!val) return null;
+  if (Buffer.isBuffer(val)) return val;
+  if (val instanceof Uint8Array) return Buffer.from(val);
+  return null;
+}
+
+app.post(
+  '/api/admin/upload-image',
+  express.raw({
+    type: ['image/jpeg', 'image/png', 'image/webp', 'application/octet-stream'],
+    limit: '3500kb',
+  }),
+  async (req, res) => {
+    const adminUser = await verifyAdminRequest(req, res);
+    if (!adminUser) return;
+
+    const buf = req.body;
+    if (!Buffer.isBuffer(buf) || buf.length === 0) {
+      res.status(400).json({ error: 'Không nhận được dữ liệu hình ảnh.' });
+      return;
+    }
+    if (buf.length > MAX_IMAGE_BYTES) {
+      res.status(413).json({ error: 'Ảnh vượt quá giới hạn tối đa 3 MB.' });
+      return;
+    }
+
+    const mimeType = detectImageMime(buf);
+    if (!mimeType) {
+      res.status(400).json({ error: 'Chỉ hỗ trợ ảnh định dạng JPG, PNG hoặc WebP hợp lệ.' });
+      return;
+    }
+
+    try {
+      const imageId = `img_${crypto.randomBytes(10).toString('hex')}`;
+      const docRef = adminDb.collection('account_images').doc(imageId);
+      const nowTs = Timestamp.now();
+
+      if (buf.length <= FIRESTORE_CHUNK_BYTES) {
+        await docRef.set({
+          mimeType,
+          size: buf.length,
+          chunkCount: 1,
+          data: buf,
+          ownerId: adminUser.uid,
+          createdAt: nowTs,
+        });
+      } else {
+        const chunkCount = Math.ceil(buf.length / FIRESTORE_CHUNK_BYTES);
+        const batch = adminDb.batch();
+        batch.set(docRef, {
+          mimeType,
+          size: buf.length,
+          chunkCount,
+          ownerId: adminUser.uid,
+          createdAt: nowTs,
+        });
+        for (let i = 0; i < chunkCount; i++) {
+          const start = i * FIRESTORE_CHUNK_BYTES;
+          const end = Math.min(start + FIRESTORE_CHUNK_BYTES, buf.length);
+          batch.set(docRef.collection('chunks').doc(String(i)), {
+            index: i,
+            data: buf.subarray(start, end),
+          });
+        }
+        await batch.commit();
+      }
+
+      cacheSetImage(imageId, { mimeType, buffer: buf });
+      res.json({
+        url: `/api/images/${imageId}`,
+        mimeType,
+        bytes: buf.length,
+      });
+    } catch (err) {
+      console.error('Error uploading image:', err);
+      res.status(500).json({ error: 'Không thể lưu ảnh chất lượng cao lúc này. Vui lòng thử lại.' });
+    }
+  }
+);
+
+app.get('/api/images/:imageId', async (req, res) => {
+  const imageId = String(req.params.imageId || '');
+  if (!/^[a-zA-Z0-9_-]{8,48}$/.test(imageId)) {
+    res.status(400).send('Invalid image ID');
+    return;
+  }
+
+  try {
+    let entry = cacheGetImage(imageId);
+    if (!entry) {
+      const docRef = adminDb.collection('account_images').doc(imageId);
+      const snap = await docRef.get();
+      if (!snap.exists) {
+        res.status(404).send('Image not found');
+        return;
+      }
+      const meta = snap.data() || {};
+      const mimeType = ['image/jpeg', 'image/png', 'image/webp'].includes(meta.mimeType)
+        ? meta.mimeType
+        : 'image/jpeg';
+
+      let buffer = null;
+      const chunkCount = Number(meta.chunkCount) || 1;
+      if (chunkCount <= 1) {
+        buffer = toNodeBuffer(meta.data);
+      } else {
+        const chunksSnap = await docRef.collection('chunks').orderBy('index', 'asc').get();
+        const parts = chunksSnap.docs
+          .map((d) => toNodeBuffer(d.data()?.data))
+          .filter(Boolean);
+        if (parts.length === chunkCount) {
+          buffer = Buffer.concat(parts);
+        }
+      }
+
+      if (!buffer || buffer.length === 0) {
+        res.status(404).send('Image data missing');
+        return;
+      }
+      entry = { mimeType, buffer };
+      cacheSetImage(imageId, entry);
+    }
+
+    res.setHeader('Content-Type', entry.mimeType);
+    res.setHeader('Content-Length', String(entry.buffer.length));
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.end(entry.buffer);
+  } catch (err) {
+    console.error('Error serving /api/images:', err);
+    res.status(500).send('Failed to load image');
+  }
+});
+
 app.use(
   express.static(path.join(__dirname, 'public'), {
     maxAge: '1h',
@@ -411,6 +605,15 @@ app.use(
 
 app.get('*', (_req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+app.use((err, _req, res, _next) => {
+  if (err && (err.type === 'entity.too.large' || err.status === 413)) {
+    res.status(413).json({ error: 'Ảnh vượt quá giới hạn tối đa 3 MB.' });
+    return;
+  }
+  console.error('Unhandled server error:', err);
+  res.status(500).json({ error: 'Đã xảy ra lỗi máy chủ.' });
 });
 
 const PORT = Number(process.env.PORT) || 8080;
