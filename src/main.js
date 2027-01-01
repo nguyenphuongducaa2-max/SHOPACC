@@ -14,6 +14,17 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from './firebase.js';
+import {
+  analyzeAccountImagesWithGemini,
+  buildAccountDirectUrl,
+  buildFacebookPost,
+  buildZaloGroupPost,
+  calculateSellingPrice,
+  clearGeminiKey,
+  getSavedGeminiKey,
+  parseVietnamesePrice,
+  saveGeminiKey,
+} from './ai-assistant.js';
 
 // Normalize 127.0.0.1 to localhost per Firebase Auth requirements
 const standaloneUrl = new URL(window.location.href);
@@ -66,6 +77,9 @@ const state = {
   activeGalleryIndex: 0,
   editorCover: '/assets/skin-cyber-gold.jpg',
   editorGallery: [],
+  aiSelectedMargin: 18,
+  aiLocalFiles: [],
+  activeShareAccountId: null,
 };
 
 let unsubAccounts = null;
@@ -745,6 +759,9 @@ function renderAdminList() {
             <option value="reserved" ${acc.status === 'reserved' ? 'selected' : ''}>Đang giữ</option>
             <option value="sold" ${acc.status === 'sold' ? 'selected' : ''}>Đã bán</option>
           </select>
+          <button type="button" class="btn btn-outline-gold btn-sm" data-share-acc="${escapeHtml(acc.id)}">
+            Bài đăng
+          </button>
           <button type="button" class="btn btn-ghost btn-sm" data-edit-acc="${escapeHtml(acc.id)}">
             Sửa
           </button>
@@ -811,6 +828,7 @@ function updateAdminAuthUI() {
     if (adminBtn) adminBtn.classList.add('is-admin-signed-in');
     if (fallbackBanner) fallbackBanner.hidden = true;
     renderAdminList();
+    syncAiKeyStatusUI();
   } else {
     if (authPanel) authPanel.hidden = false;
     if (workspace) workspace.hidden = true;
@@ -871,14 +889,140 @@ async function triggerGoogleSignIn() {
   }
 }
 
+function syncAiKeyStatusUI() {
+  const hasKey = Boolean(getSavedGeminiKey());
+  const pill = document.getElementById('ai-key-status-pill');
+  const statusEl = document.getElementById('cfg-gemini-status');
+  const inputEl = document.getElementById('cfg-gemini-key');
+
+  if (pill) {
+    pill.textContent = hasKey ? '✓ AI Vision sẵn sàng' : 'Chưa gắn Key AI';
+    pill.classList.toggle('is-ready', hasKey);
+  }
+  if (statusEl) {
+    statusEl.textContent = hasKey
+      ? '✓ Đã lưu Gemini API Key cục bộ trên trình duyệt này. AI Vision đã sẵn sàng đọc ảnh Acc.'
+      : 'Chưa gắn Key. Bạn vẫn có thể dùng bộ tính giá +15%/+18%/+20% và tự tạo bài Zalo/FB bình thường.';
+    statusEl.classList.toggle('is-success', hasKey);
+  }
+  if (inputEl && document.activeElement !== inputEl) {
+    inputEl.value = hasKey ? '••••••••••••••••••••••••' : '';
+  }
+}
+
+function applyAiMarginPricing(marginPct) {
+  state.aiSelectedMargin = marginPct;
+  document.querySelectorAll('.ai-margin-btn').forEach((btn) => {
+    btn.classList.toggle('is-active', Number(btn.getAttribute('data-margin')) === marginPct);
+  });
+
+  const costRaw = document.getElementById('ai-cost-input')?.value || '';
+  const costVnd = parseVietnamesePrice(costRaw);
+  const roundStep = Number(document.getElementById('ai-round-step')?.value || 10000);
+  const previewEl = document.getElementById('ai-profit-preview');
+
+  if (!costVnd) {
+    if (previewEl) {
+      previewEl.hidden = true;
+      previewEl.textContent = '';
+    }
+    return null;
+  }
+
+  const calc = calculateSellingPrice(costVnd, marginPct, roundStep);
+  if (!calc) return null;
+
+  const priceInput = document.getElementById('acc-price');
+  const origInput = document.getElementById('acc-original-price');
+  if (priceInput) priceInput.value = String(calc.sellingPrice);
+  if (origInput) origInput.value = String(calc.originalPrice);
+
+  if (previewEl) {
+    previewEl.hidden = false;
+    previewEl.textContent = `Giá bán: ${formatVnd(calc.sellingPrice)} • Lãi: +${formatVnd(calc.profit)} (+${calc.effectivePct}%)`;
+  }
+  return calc;
+}
+
+function renderShareComposer(preferredAccountOrId = null) {
+  const selectEl = document.getElementById('share-account-select');
+  const zaloArea = document.getElementById('share-zalo-text');
+  const fbArea = document.getElementById('share-fb-text');
+  const mediaBar = document.getElementById('share-media-bar');
+
+  let targetAcc = null;
+  if (preferredAccountOrId && typeof preferredAccountOrId === 'object') {
+    targetAcc = preferredAccountOrId;
+    state.activeShareAccountId = targetAcc.id || targetAcc.code;
+  } else if (typeof preferredAccountOrId === 'string') {
+    state.activeShareAccountId = preferredAccountOrId;
+  }
+
+  if (selectEl) {
+    selectEl.innerHTML = state.accounts
+      .map(
+        (a) =>
+          `<option value="${escapeHtml(a.id)}">#${escapeHtml(a.code)} — ${escapeHtml(a.rank)} — ${formatVnd(a.price)} (${escapeHtml(statusLabel(a.status))})</option>`
+      )
+      .join('');
+  }
+
+  if (!targetAcc) {
+    targetAcc =
+      state.accounts.find(
+        (a) => a.id === state.activeShareAccountId || a.code === state.activeShareAccountId
+      ) || state.accounts[0];
+  }
+
+  if (!targetAcc) {
+    if (zaloArea) zaloArea.value = 'Chưa có tài khoản nào trong kho để tạo bài đăng.';
+    if (fbArea) fbArea.value = 'Chưa có tài khoản nào trong kho để tạo bài đăng.';
+    if (mediaBar) mediaBar.innerHTML = '';
+    return;
+  }
+
+  if (selectEl && targetAcc.id) {
+    selectEl.value = targetAcc.id;
+    state.activeShareAccountId = targetAcc.id;
+  }
+
+  if (zaloArea) zaloArea.value = buildZaloGroupPost(targetAcc, state.shopConfig);
+  if (fbArea) fbArea.value = buildFacebookPost(targetAcc, state.shopConfig);
+
+  if (mediaBar) {
+    const imgs = [targetAcc.coverImage, ...(targetAcc.galleryImages || [])].filter(Boolean);
+    mediaBar.innerHTML = imgs
+      .map(
+        (url, idx) => `
+        <a
+          href="${escapeHtml(url)}"
+          target="_blank"
+          rel="noopener noreferrer"
+          download="${escapeHtml(targetAcc.code)}-anh-${idx + 1}.jpg"
+          class="share-media-link"
+        >
+          <img src="${escapeHtml(url)}" alt="Ảnh ${idx + 1}" />
+          <span>Tải ảnh ${idx + 1}</span>
+        </a>
+      `
+      )
+      .join('');
+  }
+}
+
 function switchAdminTab(tabName) {
   document.querySelectorAll('[data-admin-tab]').forEach((btn) => {
     btn.classList.toggle('is-active', btn.getAttribute('data-admin-tab') === tabName);
   });
-  ['accounts', 'editor', 'settings'].forEach((p) => {
+  ['accounts', 'editor', 'share', 'settings'].forEach((p) => {
     const el = document.getElementById(`admin-pane-${p}`);
     if (el) el.hidden = p !== tabName;
   });
+  if (tabName === 'share') {
+    renderShareComposer();
+  } else if (tabName === 'settings') {
+    syncAiKeyStatusUI();
+  }
 }
 
 function updateCoverPreview(src) {
@@ -919,7 +1063,7 @@ function setUploadingDelta(delta) {
   if (saveBtn) {
     saveBtn.disabled = pendingUploadsCount > 0;
     saveBtn.textContent =
-      pendingUploadsCount > 0 ? 'Đang tải ảnh gốc HD...' : 'Lưu Tài Khoản Lên Web';
+      pendingUploadsCount > 0 ? 'Đang tải ảnh gốc HD...' : 'Lưu Lên Web & Tạo Bài Zalo/FB';
   }
 }
 
@@ -971,6 +1115,25 @@ function resetEditorForm(existingAcc = null) {
     'Giữ nguyên ảnh gốc sắc nét (tối đa 2.8 MB/ảnh; ảnh lớn hơn tự tối ưu 2K WebP).'
   );
   setUploadMeta('gallery-upload-meta', '');
+  setUploadMeta('ai-analyze-status', '');
+  state.aiLocalFiles = [];
+  const costEl = document.getElementById('ai-cost-input');
+  const noteEl = document.getElementById('ai-source-note');
+  const profitEl = document.getElementById('ai-profit-preview');
+  if (costEl) costEl.value = '';
+  if (noteEl) noteEl.value = '';
+  if (profitEl) {
+    profitEl.hidden = true;
+    profitEl.textContent = '';
+  }
+  document.querySelectorAll('.ai-margin-btn').forEach((btn) => {
+    btn.classList.toggle(
+      'is-active',
+      Number(btn.getAttribute('data-margin')) === state.aiSelectedMargin
+    );
+  });
+  syncAiKeyStatusUI();
+
   const titleEl = document.getElementById('editor-form-title');
   const setVal = (id, v) => {
     const el = document.getElementById(id);
@@ -1242,18 +1405,26 @@ async function handleSaveAccount(e) {
   };
 
   try {
+    let savedId = editId;
     if (editId) {
       await updateDoc(doc(db, 'accounts', editId), basePayload);
-      showToast(`Đã cập nhật Acc #${rawCode} thành công!`);
+      showToast(`Đã cập nhật Acc #${rawCode}! Sẵn sàng copy bài Zalo & Facebook.`);
     } else {
-      await addDoc(collection(db, 'accounts'), {
+      const createdRef = await addDoc(collection(db, 'accounts'), {
         ...basePayload,
         ownerId: auth.currentUser.uid,
         createdAt: serverTimestamp(),
       });
-      showToast(`Đã đăng Acc mới #${rawCode} lên trang trưng bày!`);
+      savedId = createdRef.id;
+      showToast(`Đã đăng Acc mới #${rawCode} lên Web! Sẵn sàng copy bài Zalo & Facebook.`);
     }
-    switchAdminTab('accounts');
+    const savedSnapshot = {
+      id: savedId,
+      ...basePayload,
+    };
+    state.activeShareAccountId = savedId;
+    switchAdminTab('share');
+    renderShareComposer(savedSnapshot);
   } catch (err) {
     setAdminAlert('Không thể lưu dữ liệu tài khoản. Vui lòng kiểm tra quyền quản trị.');
     handleFirestoreError(
@@ -1590,6 +1761,17 @@ function wireEvents() {
       return;
     }
 
+    const shareBtn = e.target.closest('[data-share-acc]');
+    if (shareBtn) {
+      const acc = state.accounts.find((a) => a.id === shareBtn.getAttribute('data-share-acc'));
+      if (acc) {
+        state.activeShareAccountId = acc.id;
+        switchAdminTab('share');
+        renderShareComposer(acc);
+      }
+      return;
+    }
+
     const editBtn = e.target.closest('[data-edit-acc]');
     if (editBtn) {
       const acc = state.accounts.find((a) => a.id === editBtn.getAttribute('data-edit-acc'));
@@ -1875,6 +2057,194 @@ function wireEvents() {
     } catch (err) {
       setAdminAlert(err.message);
     }
+  });
+
+  // Phase 1: AI Margin Pricing (+15% / +18% / +20%)
+  document.querySelectorAll('.ai-margin-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const margin = Number(btn.getAttribute('data-margin') || 18);
+      applyAiMarginPricing(margin);
+    });
+  });
+
+  document.getElementById('ai-cost-input')?.addEventListener('input', () => {
+    applyAiMarginPricing(state.aiSelectedMargin);
+  });
+
+  document.getElementById('ai-round-step')?.addEventListener('change', () => {
+    applyAiMarginPricing(state.aiSelectedMargin);
+  });
+
+  // Phase 1: Quick multi-photo HD upload (1st = Cover HD, 2..7 = Gallery HD) + keep local files for AI Vision
+  document.getElementById('ai-quick-files')?.addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []).slice(0, MAX_GALLERY_IMAGES + 1);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    state.aiLocalFiles = files;
+    setAdminAlert('');
+    setUploadingDelta(1);
+    setUploadMeta('ai-analyze-status', `Đang tải ${files.length} ảnh gốc HD lên kho ảnh...`);
+    try {
+      const first = await uploadHighQualityImage(files[0]);
+      updateCoverPreview(first.url);
+      const coverTag = first.original ? 'Ảnh gốc 100%' : 'Ảnh 2K HD';
+      setUploadMeta(
+        'cover-upload-meta',
+        `✓ ${coverTag} • ${first.width}×${first.height} • ${formatBytesMb(first.bytes)}`,
+        true
+      );
+
+      if (files.length > 1) {
+        const galleryUrls = [];
+        for (let i = 1; i < files.length; i++) {
+          setUploadMeta('ai-analyze-status', `Đang tải ảnh gốc HD (${i + 1}/${files.length})...`);
+          const up = await uploadHighQualityImage(files[i]);
+          galleryUrls.push(up.url);
+        }
+        state.editorGallery = galleryUrls.slice(0, MAX_GALLERY_IMAGES);
+        renderGalleryPreview();
+        setUploadMeta(
+          'gallery-upload-meta',
+          `✓ Đã tải ${galleryUrls.length}/${MAX_GALLERY_IMAGES} ảnh chi tiết HD.`,
+          true
+        );
+      }
+
+      setUploadMeta(
+        'ai-analyze-status',
+        `✓ Đã nạp ${files.length} ảnh HD! Bấm "AI Đọc Ảnh & Điền Form" hoặc chỉnh thông số bên dưới.`,
+        true
+      );
+      showToast(`Đã tải xong ${files.length} ảnh gốc HD!`);
+    } catch (err) {
+      setAdminAlert(err.message);
+      setUploadMeta('ai-analyze-status', '');
+    } finally {
+      setUploadingDelta(-1);
+    }
+  });
+
+  // Phase 1: Gemini Vision AI Read Screenshot & Auto-fill Form
+  document.getElementById('ai-analyze-btn')?.addEventListener('click', async () => {
+    setAdminAlert('');
+    const apiKey = getSavedGeminiKey();
+    if (!apiKey) {
+      setAdminAlert(
+        'Chưa gắn Gemini API Key. Hãy mở tab "Cài đặt & AI" để dán Key miễn phí từ Google AI Studio.'
+      );
+      return;
+    }
+
+    const imageSources =
+      state.aiLocalFiles.length > 0
+        ? state.aiLocalFiles.slice(0, 3)
+        : [state.editorCover, ...state.editorGallery]
+            .filter((u) => u && !u.startsWith('/assets/'))
+            .slice(0, 3);
+
+    if (imageSources.length === 0) {
+      setAdminAlert('Hãy chọn ít nhất 1 ảnh Acc từ máy trước khi bấm AI đọc ảnh.');
+      return;
+    }
+
+    const btn = document.getElementById('ai-analyze-btn');
+    if (btn) btn.disabled = true;
+    setUploadMeta('ai-analyze-status', 'AI đang đọc ảnh Liên Quân để trích xuất Rank, Tướng, Skin...');
+
+    try {
+      const sourceNote = document.getElementById('ai-source-note')?.value.trim() || '';
+      const result = await analyzeAccountImagesWithGemini({
+        apiKey,
+        imageSources,
+        sourceNote,
+        allowedRanks: ALLOWED_RANKS,
+        allowedLogins: ALLOWED_LOGINS,
+      });
+
+      const setVal = (id, v) => {
+        const el = document.getElementById(id);
+        if (el) el.value = String(v);
+      };
+      setVal('acc-rank', result.rank);
+      setVal('acc-login-type', result.loginType);
+      setVal('acc-heroes', result.heroesCount);
+      setVal('acc-skins', result.skinsCount);
+      setVal('acc-arcana', result.arcanaLevel);
+      setVal('acc-winrate', result.winRate);
+      setVal('acc-title', result.title);
+      setVal('acc-highlight-skins', result.highlightSkins.join(', '));
+      setVal('acc-description', result.description);
+
+      // Apply margin pricing automatically if source cost was entered
+      if (document.getElementById('ai-cost-input')?.value.trim()) {
+        applyAiMarginPricing(state.aiSelectedMargin);
+      }
+
+      setUploadMeta(
+        'ai-analyze-status',
+        `✓ AI đã điền xong: Rank ${result.rank} • ${result.heroesCount} Tướng • ${result.skinsCount} Skin. Kiểm tra nhanh rồi bấm Lưu!`,
+        true
+      );
+      showToast('AI đã đọc ảnh và tự điền xong form Acc!');
+    } catch (err) {
+      setAdminAlert(err.message);
+      setUploadMeta('ai-analyze-status', '');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  // Phase 1: Multi-channel Post Composer (Zalo & Facebook 1-Tap Copy)
+  document.getElementById('share-account-select')?.addEventListener('change', (e) => {
+    renderShareComposer(e.target.value);
+  });
+
+  document.getElementById('copy-zalo-post-btn')?.addEventListener('click', async () => {
+    const txt = document.getElementById('share-zalo-text')?.value || '';
+    if (!txt) return;
+    await copyTextToClipboard(txt);
+    showToast('Đã copy bài đăng Nhóm Zalo! Dán ngay vào nhóm Zalo của bạn.');
+  });
+
+  document.getElementById('copy-fb-post-btn')?.addEventListener('click', async () => {
+    const txt = document.getElementById('share-fb-text')?.value || '';
+    if (!txt) return;
+    await copyTextToClipboard(txt);
+    showToast('Đã copy bài đăng Facebook! Dán ngay lên Facebook của bạn.');
+  });
+
+  document.getElementById('share-copy-link-btn')?.addEventListener('click', async () => {
+    const acc =
+      state.accounts.find((a) => a.id === state.activeShareAccountId) || state.accounts[0];
+    if (!acc) return;
+    await copyTextToClipboard(buildAccountDirectUrl(acc.code));
+    showToast(`Đã copy link trực tiếp Acc #${acc.code}!`);
+  });
+
+  document.getElementById('share-next-new-btn')?.addEventListener('click', () => {
+    resetEditorForm(null);
+    switchAdminTab('editor');
+  });
+
+  // Phase 1: Local Gemini API Key Settings
+  document.getElementById('save-gemini-key-btn')?.addEventListener('click', () => {
+    const input = document.getElementById('cfg-gemini-key');
+    const raw = (input?.value || '').trim();
+    if (!raw || raw.startsWith('••')) {
+      setAdminAlert('Hãy dán Gemini API Key mới (bắt đầu bằng AIza...) rồi bấm Lưu Key AI.');
+      return;
+    }
+    setAdminAlert('');
+    saveGeminiKey(raw);
+    syncAiKeyStatusUI();
+    showToast('Đã lưu Gemini API Key cục bộ trên trình duyệt này!');
+  });
+
+  document.getElementById('clear-gemini-key-btn')?.addEventListener('click', () => {
+    clearGeminiKey();
+    syncAiKeyStatusUI();
+    showToast('Đã xoá Gemini API Key khỏi trình duyệt.');
   });
 
   document.getElementById('account-editor-form')?.addEventListener('submit', handleSaveAccount);

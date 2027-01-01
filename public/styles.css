@@ -1921,6 +1921,272 @@ a {
   justify-content: flex-end;
 }
 
+/* AI Quick Intake & Margin Calculator */
+.ai-intake-box {
+  margin-bottom: 1.15rem;
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  background: linear-gradient(155deg, hsla(41, 86%, 56%, 0.08), var(--bg-surface));
+  border: 1px solid hsla(41, 86%, 56%, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 0.78rem;
+}
+
+.ai-intake-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.ai-intake-title {
+  margin: 0 0 0.16rem;
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--gold-400);
+}
+
+.ai-intake-sub {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.ai-key-pill {
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.ai-key-pill.is-ready {
+  background: var(--jade-soft);
+  border-color: hsla(156, 66%, 48%, 0.35);
+  color: hsl(156, 74%, 64%);
+}
+
+.ai-intake-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+.ai-margin-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.ai-margin-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.ai-margin-btns {
+  display: inline-flex;
+  gap: 0.38rem;
+  flex-wrap: wrap;
+}
+
+.ai-margin-btn.is-active {
+  background: var(--gold-soft);
+  border-color: hsla(41, 86%, 56%, 0.5);
+  color: var(--gold-300);
+}
+
+.ai-profit-preview {
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: hsl(156, 72%, 64%);
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-intake-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.ai-note-input {
+  flex: 1 1 190px;
+  min-width: 160px;
+  padding: 0.46rem 0.72rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.82rem;
+}
+
+.ai-note-input:focus {
+  outline: none;
+  border-color: var(--gold-500);
+}
+
+/* Multi-Channel Post Composer (Zalo & Facebook) */
+.share-head-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+
+.share-select-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.share-select-wrap label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.share-select-wrap select {
+  width: 100%;
+  height: 38px;
+  padding: 0 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.85rem;
+}
+
+.share-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.share-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.share-channel-card {
+  padding: 0.9rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.share-channel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.share-channel-head h4 {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.share-channel-card textarea {
+  width: 100%;
+  padding: 0.68rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.share-media-bar {
+  margin-top: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.share-media-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.3rem 0.62rem 0.3rem 0.3rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.share-media-link:hover {
+  border-color: var(--gold-400);
+  color: var(--gold-400);
+}
+
+.share-media-link img {
+  width: 42px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+/* AI API Key Settings Card */
+.ai-key-settings-card {
+  margin-top: 1.35rem;
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.ai-key-settings-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+}
+
+.ai-key-settings-head h4 {
+  margin: 0 0 0.2rem;
+  font-size: 0.94rem;
+}
+
+.ai-key-settings-head p {
+  margin: 0;
+  font-size: 0.79rem;
+  color: var(--text-secondary);
+  max-width: 60ch;
+}
+
+.ai-key-settings-card input[type='password'] {
+  flex: 1 1 220px;
+  min-width: 180px;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.85rem;
+}
+
 /* Toast Notifications */
 .toast-container {
   position: fixed;
@@ -2107,7 +2373,9 @@ a {
   }
 
   .form-grid,
-  .detail-cta-stack {
+  .detail-cta-stack,
+  .ai-intake-grid,
+  .share-cards-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
