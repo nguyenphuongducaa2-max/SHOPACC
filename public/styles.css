@@ -1121,6 +1121,7 @@ a {
   box-shadow: var(--shadow-modal);
   max-height: calc(100vh - 2rem);
   overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .modal-panel--detail {
@@ -1141,6 +1142,7 @@ a {
   cursor: pointer;
   display: grid;
   place-items: center;
+  flex-shrink: 0;
 }
 
 .modal-close-btn:hover {
@@ -1160,8 +1162,8 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.75rem 1.25rem;
+  gap: 0.6rem;
+  padding: 0.72rem 1.15rem;
   background: hsla(220, 15%, 10%, 0.94);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border-subtle);
@@ -1171,7 +1173,8 @@ a {
 .detail-topbar-right {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.4rem;
+  min-width: 0;
 }
 
 .detail-body-wrap {
@@ -1180,9 +1183,13 @@ a {
 
 .detail-grid {
   display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
   gap: 1.4rem;
   align-items: start;
+}
+
+.detail-grid > * {
+  min-width: 0;
 }
 
 .detail-stage {
@@ -1294,10 +1301,15 @@ a {
   object-fit: cover;
 }
 
+.detail-info {
+  min-width: 0;
+}
+
 .detail-info h2 {
   margin: 0.5rem 0 0.75rem;
   font-size: 1.18rem;
   line-height: 1.36;
+  overflow-wrap: anywhere;
 }
 
 .detail-badges-row {
@@ -1309,27 +1321,32 @@ a {
 
 .detail-specs {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.48rem;
   margin-block: 0.85rem;
 }
 
 .spec-box {
-  padding: 0.52rem 0.72rem;
+  padding: 0.52rem 0.68rem;
   border-radius: var(--radius-sm);
   background: var(--bg-surface);
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 0.4rem;
   font-size: 0.82rem;
+  min-width: 0;
 }
 
 .spec-box span {
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .spec-box strong {
   font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 
 .detail-skins-heading {
@@ -1346,41 +1363,50 @@ a {
   font-size: 0.88rem;
   color: var(--text-secondary);
   white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .detail-contact-box {
-  padding: 0.95rem;
+  padding: 0.9rem;
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
+  min-width: 0;
 }
 
 .detail-price-row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0.65rem;
+  gap: 0.5rem;
   margin-bottom: 0.8rem;
   flex-wrap: wrap;
 }
 
 .detail-price-main {
   font-family: var(--font-display);
-  font-size: 1.48rem;
+  font-size: 1.44rem;
   font-weight: 700;
   color: var(--gold-400);
   font-variant-numeric: tabular-nums;
 }
 
 .detail-copy-hint {
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   color: var(--text-muted);
 }
 
 .detail-cta-stack {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem;
+}
+
+.detail-cta-stack .btn {
+  width: 100%;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.3;
 }
 
 .detail-copy-btn {
@@ -1858,7 +1884,7 @@ a {
   }
 
   .detail-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1966,9 +1992,33 @@ a {
     font-size: 0.67rem;
   }
 
+  .modal-backdrop {
+    padding: 0.5rem;
+  }
+
+  .modal-panel {
+    max-height: calc(100vh - 1rem);
+  }
+
   .form-grid,
   .detail-cta-stack {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .spec-box {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.12rem;
+    padding: 0.48rem 0.6rem;
+    font-size: 0.78rem;
+  }
+
+  .spec-box span {
+    font-size: 0.7rem;
+  }
+
+  .spec-box strong {
+    text-align: left;
   }
 
   .admin-row {
@@ -1976,17 +2026,21 @@ a {
   }
 
   .detail-topbar {
-    padding: 0.6rem 0.75rem;
-    gap: 0.4rem;
+    padding: 0.55rem 0.65rem;
+    gap: 0.35rem;
   }
 
   .detail-topbar .btn-sm {
-    padding: 0.38rem 0.58rem;
-    font-size: 0.76rem;
+    padding: 0.36rem 0.5rem;
+    font-size: 0.74rem;
   }
 
   .detail-body-wrap {
-    padding: 0.9rem;
+    padding: 0.8rem;
+  }
+
+  .detail-contact-box {
+    padding: 0.8rem;
   }
 
   .footer-card {
