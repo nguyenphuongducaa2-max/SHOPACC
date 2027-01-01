@@ -811,12 +811,15 @@ function updateAdminAuthUI() {
     fallbackBanner.hidden = false;
   }
 
+  const adminBtn = document.getElementById('open-admin-btn');
+
   if (!user) {
     if (authPanel) authPanel.hidden = false;
     if (workspace) workspace.hidden = true;
     if (userBadge) userBadge.hidden = true;
     if (signoutBtn) signoutBtn.hidden = true;
     if (adminBtnLabel) adminBtnLabel.textContent = 'Admin';
+    if (adminBtn) adminBtn.classList.remove('is-admin-signed-in');
     if (authHeading) authHeading.textContent = 'Đăng nhập Google để quản lý kho Acc';
     if (authDesc) {
       authDesc.textContent =
@@ -836,12 +839,14 @@ function updateAdminAuthUI() {
     if (authPanel) authPanel.hidden = true;
     if (workspace) workspace.hidden = false;
     if (adminBtnLabel) adminBtnLabel.textContent = 'Chủ Shop';
+    if (adminBtn) adminBtn.classList.add('is-admin-signed-in');
     if (fallbackBanner) fallbackBanner.hidden = true;
     renderAdminList();
   } else {
     if (authPanel) authPanel.hidden = false;
     if (workspace) workspace.hidden = true;
     if (adminBtnLabel) adminBtnLabel.textContent = 'Tài khoản';
+    if (adminBtn) adminBtn.classList.remove('is-admin-signed-in');
     if (authHeading) authHeading.textContent = 'Tài khoản hiện tại không phải Chủ Shop';
     if (authDesc) {
       authDesc.textContent = `Bạn đang đăng nhập bằng ${user.email}. Chỉ tài khoản Chủ Shop (${state.adminEmail}) mới có quyền chỉnh sửa kho Acc.`;
