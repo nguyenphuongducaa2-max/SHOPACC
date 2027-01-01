@@ -167,6 +167,18 @@ function normalizeZaloUrl(rawUrl, fallbackPhone = '0374173848') {
   return trimmed;
 }
 
+function extractZaloQrCode(url) {
+  const m = String(url || '').match(/\/qr\/p\/([A-Za-z0-9_-]+)/i);
+  return m ? m[1] : '';
+}
+
+function extractZaloPhone(url, fallbackDisplay = '0374173848') {
+  const m = String(url || '').match(/zalo\.me\/([0-9]{8,15})/i);
+  if (m) return m[1];
+  const digits = String(fallbackDisplay || '0374173848').replace(/[^0-9]/g, '');
+  return digits.length >= 8 ? digits : '0374173848';
+}
+
 function openExternalChannel(channel, rawUrl) {
   const targetUrl =
     channel === 'zalo'
@@ -174,22 +186,46 @@ function openExternalChannel(channel, rawUrl) {
       : String(rawUrl || '').trim();
   if (!targetUrl) return;
 
-  const ua = navigator.userAgent || '';
-  const isAndroid = /Android/i.test(ua);
-  const isIOS = /iPhone|iPad|iPod/i.test(ua);
+  if (channel === 'zalo') {
+    const ua = navigator.userAgent || '';
+    const isAndroid = /Android/i.test(ua);
+    const isIOS = /iPhone|iPad|iPod/i.test(ua);
+    const qrCode = extractZaloQrCode(targetUrl);
+    const phone = extractZaloPhone(targetUrl, state.shopConfig.zaloDisplay);
 
-  if (channel === 'zalo' && /^https:\/\/(zalo\.me|zaloapp\.com)\//i.test(targetUrl)) {
-    if (isAndroid) {
-      const stripped = targetUrl.replace(/^https:\/\//i, '');
-      const fallback = encodeURIComponent(targetUrl);
-      const intentUrl = `intent://${stripped}#Intent;scheme=https;package=com.zing.zalo;S.browser_fallback_url=${fallback};end`;
-      window.location.href = intentUrl;
+    // Nếu là link nhóm Zalo (zalo.me/g/...) thì mở trực tiếp
+    if (/zalo\.me\/g\//i.test(targetUrl)) {
+      if (isAndroid || isIOS) {
+        window.location.href = targetUrl;
+      } else {
+        window.open(targetUrl, '_blank', 'noopener,noreferrer');
+      }
       return;
     }
-    if (isIOS) {
-      window.location.href = targetUrl;
+
+    // Nếu có mã QR cá nhân (zaloapp.com/qr/p/...) -> deep-link thẳng vào trang cá nhân Zalo
+    if (qrCode) {
+      if (isIOS) {
+        window.location.href = `zalo://qr/p/${qrCode}`;
+        return;
+      }
+      if (isAndroid) {
+        window.location.href = `zalo://zaloapp.com/qr/p/${qrCode}`;
+        return;
+      }
+      window.open(`https://chat.zalo.me/?phone=${phone}`, '_blank', 'noopener,noreferrer');
       return;
     }
+
+    // Dùng deep-link gốc zalo://conversation?phone=... để tránh trang web zalo.me báo lỗi
+    if (isAndroid || isIOS) {
+      window.location.href = `zalo://conversation?phone=${phone}`;
+      return;
+    }
+
+    // Máy tính: mở thẳng Zalo Web chat với số điện thoại
+    window.open(`https://chat.zalo.me/?phone=${phone}`, '_blank', 'noopener,noreferrer');
+    return;
   }
 
   window.open(targetUrl, '_blank', 'noopener,noreferrer');
@@ -1973,12 +2009,10 @@ function wireEvents() {
     }
   });
 
-  // Footer Zalo button: open native Zalo app directly on mobile (avoid WebView trap)
+  // Footer Zalo button: open native Zalo app on mobile or chat.zalo.me on desktop
   document.getElementById('footer-zalo-link')?.addEventListener('click', (e) => {
-    if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')) {
-      e.preventDefault();
-      openExternalChannel('zalo', state.shopConfig.zaloUrl);
-    }
+    e.preventDefault();
+    openExternalChannel('zalo', state.shopConfig.zaloUrl);
   });
 
   // Google Sign-In & Sign-Out
