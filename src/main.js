@@ -157,14 +157,52 @@ async function copyTextToClipboard(text) {
   return ok;
 }
 
-async function handleContactAction(acc, channel) {
+function normalizeZaloUrl(rawUrl, fallbackPhone = '0374173848') {
+  const trimmed = String(rawUrl || '').trim();
+  const fallbackDigits = String(fallbackPhone || '0374173848').replace(/[^0-9]/g, '') || '0374173848';
+  if (!trimmed) return `https://zalo.me/${fallbackDigits}`;
+  if (/^[0-9.\s+-]{8,15}$/.test(trimmed)) {
+    return `https://zalo.me/${trimmed.replace(/[^0-9]/g, '')}`;
+  }
+  return trimmed;
+}
+
+function openExternalChannel(channel, rawUrl) {
+  const targetUrl =
+    channel === 'zalo'
+      ? normalizeZaloUrl(rawUrl, state.shopConfig.zaloDisplay)
+      : String(rawUrl || '').trim();
+  if (!targetUrl) return;
+
+  const ua = navigator.userAgent || '';
+  const isAndroid = /Android/i.test(ua);
+  const isIOS = /iPhone|iPad|iPod/i.test(ua);
+
+  if (channel === 'zalo' && /^https:\/\/(zalo\.me|zaloapp\.com)\//i.test(targetUrl)) {
+    if (isAndroid) {
+      const stripped = targetUrl.replace(/^https:\/\//i, '');
+      const fallback = encodeURIComponent(targetUrl);
+      const intentUrl = `intent://${stripped}#Intent;scheme=https;package=com.zing.zalo;S.browser_fallback_url=${fallback};end`;
+      window.location.href = intentUrl;
+      return;
+    }
+    if (isIOS) {
+      window.location.href = targetUrl;
+      return;
+    }
+  }
+
+  window.open(targetUrl, '_blank', 'noopener,noreferrer');
+}
+
+function handleContactAction(acc, channel) {
   const msg = buildOrderMessage(acc);
-  await copyTextToClipboard(msg);
+  copyTextToClipboard(msg).catch(() => {});
   const channelName = channel === 'zalo' ? 'Zalo' : 'Messenger';
   showToast(`Đã copy Mã #${acc.code}! Dán (Paste) ngay vào khung chat ${channelName}.`);
   const targetUrl =
     channel === 'zalo' ? state.shopConfig.zaloUrl : state.shopConfig.messengerUrl;
-  window.open(targetUrl, '_blank', 'noopener,noreferrer');
+  openExternalChannel(channel, targetUrl);
 }
 
 function updateUrlQueryForAccount(code) {
@@ -1932,6 +1970,14 @@ function wireEvents() {
     if (e.key === '/' && !isTyping && adminModal?.hidden) {
       e.preventDefault();
       searchInput?.focus();
+    }
+  });
+
+  // Footer Zalo button: open native Zalo app directly on mobile (avoid WebView trap)
+  document.getElementById('footer-zalo-link')?.addEventListener('click', (e) => {
+    if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')) {
+      e.preventDefault();
+      openExternalChannel('zalo', state.shopConfig.zaloUrl);
     }
   });
 
