@@ -1,9 +1,14 @@
 const GEMINI_KEY_STORAGE = 'khoacc_gemini_api_key';
 const GEMINI_MODEL_CANDIDATES = [
   'gemini-3.5-flash-lite',
+  'gemini-2.5-flash-lite',
   'gemini-flash-lite-latest',
   'gemini-flash-latest',
 ];
+
+function waitMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 export function getSavedGeminiKey() {
   try {
@@ -204,16 +209,8 @@ export async function analyzeAccountImagesWithGemini({
     },
   });
 
-  // Thử lần lượt các model; nếu Google báo model ngừng hỗ trợ thì tự chuyển sang model được gợi ý / model kế tiếp.
-  const queue = [...GEMINI_MODEL_CANDIDATES];
-  const tried = new Set();
-  let payload = null;
-  let lastErr = '';
-  while (queue.length > 0) {
-    const model = queue.shift();
-    if (tried.has(model)) continue;
-    tried.add(model);
-
+  // Thử lần lượt các model; tự chuyển model khi Google ngừng hỗ trợ hoặc máy chủ đang quá tải tạm thời (503/429).
+  const callModel = async (model) => {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
     const res = await fetch(endpoint, {
       method: 'POST',
@@ -224,26 +221,72 @@ export async function analyzeAccountImagesWithGemini({
       body: requestBody,
     });
     const data = await res.json().catch(() => ({}));
-    if (res.ok) {
+    return { ok: res.ok, status: res.status, data };
+  };
+
+  const queue = [...GEMINI_MODEL_CANDIDATES];
+  const tried = new Set();
+  const overloadedModels = [];
+  let payload = null;
+  let lastErr = '';
+
+  while (queue.length > 0) {
+    const model = queue.shift();
+    if (tried.has(model)) continue;
+    tried.add(model);
+
+    const { ok, status, data } = await callModel(model);
+    if (ok) {
       payload = data;
       break;
     }
 
-    lastErr = data?.error?.message || `HTTP ${res.status}`;
+    lastErr = data?.error?.message || `HTTP ${status}`;
     const isModelUnavailable =
-      res.status === 404 ||
+      status === 404 ||
       /no longer available|not found|is not supported|deprecated|update your code to use/i.test(lastErr);
-    if (!isModelUnavailable) {
-      throw new Error(`Lỗi gọi Gemini AI: ${lastErr}`);
+    const isTransientOverload =
+      status === 429 ||
+      status === 500 ||
+      status === 503 ||
+      /high demand|overloaded|unavailable|try again later|temporarily/i.test(lastErr);
+
+    if (isModelUnavailable) {
+      const suggested = lastErr.match(/models\/([a-z0-9.\-]+)/gi) || [];
+      for (const s of suggested) {
+        const name = s.replace(/^models\//i, '').replace(/[.\-]+$/, '');
+        if (name && !tried.has(name)) queue.unshift(name);
+      }
+      continue;
     }
-    const suggested = lastErr.match(/models\/([a-z0-9.\-]+)/gi) || [];
-    for (const s of suggested) {
-      const name = s.replace(/^models\//i, '').replace(/[.\-]+$/, '');
-      if (name && !tried.has(name)) queue.unshift(name);
+
+    if (isTransientOverload) {
+      overloadedModels.push(model);
+      continue;
+    }
+
+    throw new Error(`Lỗi gọi Gemini AI: ${lastErr}`);
+  }
+
+  // Nếu tất cả model khả dụng đều báo quá tải tạm thời, đợi ngắn rồi thử lại 1 lượt.
+  if (!payload && overloadedModels.length > 0) {
+    await waitMs(1800);
+    for (const model of overloadedModels.slice(0, 2)) {
+      const { ok, status, data } = await callModel(model);
+      if (ok) {
+        payload = data;
+        break;
+      }
+      lastErr = data?.error?.message || `HTTP ${status}`;
     }
   }
 
   if (!payload) {
+    if (overloadedModels.length > 0) {
+      throw new Error(
+        `Máy chủ Gemini AI đang quá tải tạm thời (${lastErr}). Vui lòng đợi 5–10 giây rồi bấm thử lại.`
+      );
+    }
     throw new Error(`Lỗi gọi Gemini AI: ${lastErr || 'Không tìm thấy model khả dụng.'}`);
   }
 
