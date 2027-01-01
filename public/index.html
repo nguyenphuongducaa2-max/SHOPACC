@@ -43,31 +43,12 @@
           </div>
         </a>
 
-        <nav class="header-actions" aria-label="Liên hệ và Quản trị">
-          <a
-            href="https://zalo.me/0374173848"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="contact-chip contact-chip--zalo"
-            id="header-zalo-link"
-          >
-            <span class="chip-dot chip-dot--jade" aria-hidden="true"></span>
-            <span>Zalo <strong class="zalo-phone-text" id="header-zalo-label">037.417.3848</strong></span>
-          </a>
-          <a
-            href="https://www.facebook.com/share/1CfDopH1rj/"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="contact-chip hide-sm"
-            id="header-messenger-link"
-          >
-            <span>Messenger</span>
-          </a>
+        <nav class="header-actions" aria-label="Quản trị">
           <button
             type="button"
             class="btn btn-ghost btn-sm admin-trigger-btn"
             id="open-admin-btn"
-            title="Quản trị Kho Acc"
+            title="Đăng nhập Quản trị"
           >
             <svg class="icon-sm" viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path
@@ -83,7 +64,7 @@
                 stroke-linejoin="round"
               />
             </svg>
-            <span id="admin-btn-label" class="hide-xs">Quản trị</span>
+            <span id="admin-btn-label" class="admin-btn-text">Admin</span>
           </button>
         </nav>
       </div>
@@ -110,7 +91,7 @@
                 <input
                   type="search"
                   id="search-input"
-                  placeholder="Tìm mã #LQ-8801, Nakroth, Tulen, Raz Muay Thái..."
+                  placeholder="Tìm mã #LQ, tướng hoặc skin..."
                   autocomplete="off"
                 />
                 <button
@@ -133,7 +114,8 @@
                   role="tab"
                   aria-selected="true"
                 >
-                  Tất cả <span class="tab-count" id="count-all">0</span>
+                  <span>Tất cả</span>
+                  <span class="tab-count" id="count-all">0</span>
                 </button>
                 <button
                   type="button"
@@ -143,7 +125,8 @@
                   role="tab"
                   aria-selected="false"
                 >
-                  Còn hàng <span class="tab-count" id="count-available">0</span>
+                  <span>Còn hàng</span>
+                  <span class="tab-count" id="count-available">0</span>
                 </button>
                 <button
                   type="button"
@@ -153,7 +136,8 @@
                   role="tab"
                   aria-selected="false"
                 >
-                  Đang giữ <span class="tab-count" id="count-reserved">0</span>
+                  <span>Đang giữ</span>
+                  <span class="tab-count" id="count-reserved">0</span>
                 </button>
                 <button
                   type="button"
@@ -163,14 +147,15 @@
                   role="tab"
                   aria-selected="false"
                 >
-                  Đã bán <span class="tab-count" id="count-sold">0</span>
+                  <span>Đã bán</span>
+                  <span class="tab-count" id="count-sold">0</span>
                 </button>
               </div>
 
               <div class="sort-control">
                 <label for="filter-sort" class="sr-only">Sắp xếp danh sách</label>
                 <select id="filter-sort" aria-label="Sắp xếp danh sách">
-                  <option value="smart">Ưu tiên còn hàng & VIP</option>
+                  <option value="smart">Ưu tiên còn hàng &amp; VIP</option>
                   <option value="newest">Mới đăng nhất</option>
                   <option value="price-asc">Giá: Thấp → Cao</option>
                   <option value="price-desc">Giá: Cao → Thấp</option>
@@ -179,32 +164,33 @@
               </div>
             </div>
 
-            <!-- 1-Tap Quick Chips Row (Horizontally scrollable on mobile) -->
-            <div class="quick-chips-bar" aria-label="Bộ lọc nhanh một chạm">
-              <div class="chip-group" role="group" aria-label="Khoảng giá">
+            <!-- 1-Tap Wrapped Quick Chips Rows (Zero Clipping on Mobile) -->
+            <div class="quick-chips-rows" aria-label="Bộ lọc nhanh một chạm">
+              <div class="chip-row">
                 <span class="chip-group-label">Giá</span>
-                <button type="button" class="filter-chip is-active" data-price="all">Mọi giá</button>
-                <button type="button" class="filter-chip" data-price="under500">&lt; 500K</button>
-                <button type="button" class="filter-chip" data-price="500to1500">500K – 1.5Tr</button>
-                <button type="button" class="filter-chip" data-price="over1500">&gt; 1.5Tr</button>
+                <div class="chip-group" role="group" aria-label="Khoảng giá">
+                  <button type="button" class="filter-chip is-active" data-price="all">Mọi giá</button>
+                  <button type="button" class="filter-chip" data-price="under500">&lt; 500K</button>
+                  <button type="button" class="filter-chip" data-price="500to1500">500K – 1.5Tr</button>
+                  <button type="button" class="filter-chip" data-price="over1500">&gt; 1.5Tr</button>
+                </div>
               </div>
 
-              <span class="chip-separator" aria-hidden="true"></span>
-
-              <div class="chip-group" role="group" aria-label="Bậc Rank">
+              <div class="chip-row">
                 <span class="chip-group-label">Rank</span>
-                <button type="button" class="filter-chip is-active" data-rank="all">Tất cả</button>
-                <button type="button" class="filter-chip" data-rank="Thách Đấu">Thách Đấu</button>
-                <button type="button" class="filter-chip" data-rank="Chiến Tướng">Chiến Tướng</button>
-                <button type="button" class="filter-chip" data-rank="Cao Thủ">Cao Thủ</button>
-                <button type="button" class="filter-chip" data-rank="Tinh Anh">Tinh Anh</button>
-                <button type="button" class="filter-chip" data-rank="Kim Cương">Kim Cương</button>
-                <button type="button" class="filter-chip" data-rank="Vàng">Bạch Kim ↓</button>
+                <div class="chip-group" role="group" aria-label="Bậc Rank">
+                  <button type="button" class="filter-chip is-active" data-rank="all">Tất cả</button>
+                  <button type="button" class="filter-chip" data-rank="Thách Đấu">Thách Đấu</button>
+                  <button type="button" class="filter-chip" data-rank="Chiến Tướng">Chiến Tướng</button>
+                  <button type="button" class="filter-chip" data-rank="Cao Thủ">Cao Thủ</button>
+                  <button type="button" class="filter-chip" data-rank="Tinh Anh">Tinh Anh</button>
+                  <button type="button" class="filter-chip" data-rank="Kim Cương">Kim Cương</button>
+                  <button type="button" class="filter-chip" data-rank="Vàng">Bạch Kim ↓</button>
+                  <button type="button" class="chip-reset-btn" id="reset-filters-btn" hidden>
+                    Xoá lọc ✕
+                  </button>
+                </div>
               </div>
-
-              <button type="button" class="chip-reset-btn" id="reset-filters-btn" hidden>
-                Xoá lọc ✕
-              </button>
             </div>
           </div>
 
@@ -223,7 +209,6 @@
 
           <!-- Account Showcase Grid -->
           <div class="account-grid" id="account-grid" aria-live="polite">
-            <!-- Initial lightweight skeleton placeholders replaced immediately after load -->
             <div class="skeleton-card" aria-hidden="true"></div>
             <div class="skeleton-card" aria-hidden="true"></div>
             <div class="skeleton-card" aria-hidden="true"></div>
@@ -235,34 +220,44 @@
       </section>
     </main>
 
-    <footer class="site-footer">
-      <div class="container footer-inner">
-        <div class="footer-brand-wrap">
-          <span class="footer-brand" id="footer-shop-name">Kho Acc Nguyễn Đức</span>
-          <span class="footer-sep" aria-hidden="true">•</span>
-          <span class="footer-note" id="footer-warranty-note">
-            Đúng ảnh thực tế 100%, hỗ trợ đổi mật khẩu và bàn giao trắng thông tin ngay sau khi chốt mã Acc.
-          </span>
+    <!-- Bottom Contact & Commitment Section -->
+    <footer class="site-footer" id="contact-footer">
+      <div class="container">
+        <div class="footer-card">
+          <div class="footer-info">
+            <p class="footer-brand" id="footer-shop-name">Kho Acc Nguyễn Đức</p>
+            <p class="footer-warranty" id="footer-warranty-note">
+              Uy tín, tạo niềm tin. Cam kết acc như ảnh 99% (Rank và tỷ lệ thắng có thể lệch 1 chút)
+            </p>
+          </div>
+
+          <div class="footer-contact-actions">
+            <a
+              href="https://zalo.me/0374173848"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-zalo footer-contact-btn"
+              id="footer-zalo-link"
+            >
+              <span class="chip-dot chip-dot--white" aria-hidden="true"></span>
+              <span>Zalo: <strong id="footer-zalo-label">037.417.3848</strong></span>
+            </a>
+            <a
+              href="https://www.facebook.com/share/1CfDopH1rj/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-ghost footer-contact-btn"
+              id="footer-messenger-link"
+            >
+              <span id="footer-messenger-label">Facebook / Messenger</span>
+            </a>
+          </div>
         </div>
-        <div class="footer-links">
-          <a
-            href="https://zalo.me/0374173848"
-            target="_blank"
-            rel="noopener noreferrer"
-            id="footer-zalo-link"
-          >
-            Zalo
-          </a>
-          <a
-            href="https://www.facebook.com/share/1CfDopH1rj/"
-            target="_blank"
-            rel="noopener noreferrer"
-            id="footer-messenger-link"
-          >
-            Messenger
-          </a>
+
+        <div class="footer-bottom-bar">
+          <span class="footer-tagline" id="footer-tagline">Acc Ngon - Bổ - Rẻ - An toàn</span>
           <button type="button" class="link-button" id="footer-admin-btn">
-            Chủ Shop
+            Đăng nhập Admin
           </button>
         </div>
       </div>

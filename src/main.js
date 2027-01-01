@@ -50,7 +50,7 @@ const state = {
     messengerUrl: 'https://www.facebook.com/share/1CfDopH1rj/',
     messengerDisplay: 'Facebook Nguyễn Đức',
     warrantyPolicy:
-      'Cam kết đúng hình chụp thực tế 100%, hỗ trợ đổi mật khẩu và bàn giao trắng thông tin ngay sau khi chốt mã Acc.',
+      'Uy tín, tạo niềm tin. Cam kết acc như ảnh 99% (Rank và tỷ lệ thắng có thể lệch 1 chút)',
   },
   adminEmail: DEFAULT_ADMIN_EMAIL,
   user: null,
@@ -179,13 +179,13 @@ function applyShopBranding() {
 
   setTxt('header-shop-name', cfg.shopName);
   setTxt('header-shop-tagline', cfg.tagline);
-  setTxt('header-zalo-label', cfg.zaloDisplay);
   setTxt('footer-shop-name', cfg.shopName);
   setTxt('footer-warranty-note', cfg.warrantyPolicy);
+  setTxt('footer-zalo-label', cfg.zaloDisplay);
+  setTxt('footer-messenger-label', cfg.messengerDisplay || 'Facebook / Messenger');
+  setTxt('footer-tagline', cfg.tagline);
 
-  setHref('header-zalo-link', cfg.zaloUrl);
   setHref('footer-zalo-link', cfg.zaloUrl);
-  setHref('header-messenger-link', cfg.messengerUrl);
   setHref('footer-messenger-link', cfg.messengerUrl);
 
   const activeId = document.activeElement?.id || '';
@@ -370,36 +370,49 @@ function renderCatalog() {
               ${escapeHtml(acc.title)}
             </h2>
 
-            <div class="acc-spec-line">
-              <span><strong>${acc.heroesCount}</strong> Tướng</span>
-              <span class="spec-dot">•</span>
-              <span><strong>${acc.skinsCount}</strong> Skin</span>
-              <span class="spec-dot">•</span>
-              <span>Ngọc <strong>${acc.arcanaLevel}</strong></span>
-              <span class="spec-dot">•</span>
-              <span>WR <strong>${acc.winRate}%</strong></span>
+            <div class="acc-spec-grid">
+              <div class="spec-cell">
+                <span class="spec-val">${acc.heroesCount}</span>
+                <span class="spec-lbl">Tướng</span>
+              </div>
+              <div class="spec-cell">
+                <span class="spec-val">${acc.skinsCount}</span>
+                <span class="spec-lbl">Skin</span>
+              </div>
+              <div class="spec-cell">
+                <span class="spec-val">${acc.arcanaLevel}</span>
+                <span class="spec-lbl">Ngọc</span>
+              </div>
+              <div class="spec-cell">
+                <span class="spec-val">${acc.winRate}%</span>
+                <span class="spec-lbl">Thắng</span>
+              </div>
             </div>
 
-            <div class="skin-tags">
-              ${visibleSkins
-                .map(
-                  (s) => `
-                  <button
-                    type="button"
-                    class="skin-tag skin-tag--clickable"
-                    data-filter-skin="${escapeHtml(s)}"
-                    title="Lọc Acc có ${escapeHtml(s)}"
-                  >
-                    ${escapeHtml(s)}
-                  </button>`
-                )
-                .join('')}
-              ${
-                extraCount > 0
-                  ? `<span class="skin-tag skin-tag--more">+${extraCount}</span>`
-                  : ''
-              }
-            </div>
+            ${
+              visibleSkins.length > 0
+                ? `<div class="skin-tags">
+                    ${visibleSkins
+                      .map(
+                        (s) => `
+                        <button
+                          type="button"
+                          class="skin-tag skin-tag--clickable"
+                          data-filter-skin="${escapeHtml(s)}"
+                          title="Lọc Acc có ${escapeHtml(s)}"
+                        >
+                          ${escapeHtml(s)}
+                        </button>`
+                      )
+                      .join('')}
+                    ${
+                      extraCount > 0
+                        ? `<span class="skin-tag skin-tag--more">+${extraCount}</span>`
+                        : ''
+                    }
+                  </div>`
+                : ''
+            }
 
             <div class="acc-footer">
               <div class="price-block">
@@ -417,13 +430,13 @@ function renderCatalog() {
                     : ''
                 }
               </div>
-              <div class="card-actions">
+              <div class="card-actions ${isSold ? 'card-actions--single' : ''}">
                 <button
                   type="button"
                   class="btn btn-ghost btn-sm"
                   data-open-detail="${escapeHtml(acc.id)}"
                 >
-                  Chi tiết
+                  Xem chi tiết
                 </button>
                 ${
                   isSold
@@ -786,7 +799,7 @@ function updateAdminAuthUI() {
     if (workspace) workspace.hidden = true;
     if (userBadge) userBadge.hidden = true;
     if (signoutBtn) signoutBtn.hidden = true;
-    if (adminBtnLabel) adminBtnLabel.textContent = 'Quản trị';
+    if (adminBtnLabel) adminBtnLabel.textContent = 'Admin';
     if (authHeading) authHeading.textContent = 'Đăng nhập Google để quản lý kho Acc';
     if (authDesc) {
       authDesc.textContent =

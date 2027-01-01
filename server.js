@@ -32,7 +32,7 @@ const DEFAULT_SHOP_CONFIG = {
   messengerUrl: 'https://www.facebook.com/share/1CfDopH1rj/',
   messengerDisplay: 'Facebook Nguyễn Đức',
   warrantyPolicy:
-    'Cam kết đúng hình chụp thực tế 100%, hỗ trợ đổi mật khẩu và bàn giao trắng thông tin ngay sau khi chốt mã Acc.',
+    'Uy tín, tạo niềm tin. Cam kết acc như ảnh 99% (Rank và tỷ lệ thắng có thể lệch 1 chút)',
 };
 
 function buildInitialDemoAccounts(nowTs) {
@@ -293,29 +293,33 @@ async function ensureInitialStorefrontData() {
       await batch.commit();
     } else {
       const existingCfg = configSnap.data() || {};
+      const legacyWarrantyValues = [
+        'Cam kết đúng hình chụp thực tế 100%, hỗ trợ đổi mật khẩu và bàn giao trắng thông tin ngay sau khi chốt mã Acc.',
+        'Đúng ảnh thực tế 100%, hỗ trợ đổi mật khẩu và bàn giao trắng thông tin ngay sau khi chốt mã Acc.',
+      ];
+      const patch = {};
       if (existingCfg.shopName === 'ARENA VAULT VN') {
-        const patch = {
-          shopName: DEFAULT_SHOP_CONFIG.shopName,
-          tagline: DEFAULT_SHOP_CONFIG.tagline,
-          warrantyPolicy: DEFAULT_SHOP_CONFIG.warrantyPolicy,
-          updatedAt: Timestamp.now(),
-        };
+        patch.shopName = DEFAULT_SHOP_CONFIG.shopName;
+        patch.tagline = DEFAULT_SHOP_CONFIG.tagline;
         if (existingCfg.messengerUrl === 'https://m.me/arenavaultvn') {
           patch.messengerUrl = DEFAULT_SHOP_CONFIG.messengerUrl;
         }
         if (existingCfg.messengerDisplay === 'm.me/arenavaultvn') {
           patch.messengerDisplay = DEFAULT_SHOP_CONFIG.messengerDisplay;
         }
-        await configRef.update(patch);
       } else if (
         existingCfg.shopName === 'Shop acc Nguyễn Đức' &&
         existingCfg.messengerDisplay === 'm.me/arenavaultvn'
       ) {
-        await configRef.update({
-          shopName: 'Kho Acc Nguyễn Đức',
-          messengerDisplay: 'Facebook Nguyễn Đức',
-          updatedAt: Timestamp.now(),
-        });
+        patch.shopName = 'Kho Acc Nguyễn Đức';
+        patch.messengerDisplay = 'Facebook Nguyễn Đức';
+      }
+      if (legacyWarrantyValues.includes(existingCfg.warrantyPolicy)) {
+        patch.warrantyPolicy = DEFAULT_SHOP_CONFIG.warrantyPolicy;
+      }
+      if (Object.keys(patch).length > 0) {
+        patch.updatedAt = Timestamp.now();
+        await configRef.update(patch);
       }
     }
   })().finally(() => {
