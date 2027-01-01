@@ -1,5 +1,9 @@
 const GEMINI_KEY_STORAGE = 'khoacc_gemini_api_key';
-const GEMINI_MODEL = 'gemini-2.5-flash';
+const GEMINI_MODEL_CANDIDATES = [
+  'gemini-3.5-flash-lite',
+  'gemini-flash-lite-latest',
+  'gemini-flash-latest',
+];
 
 export function getSavedGeminiKey() {
   try {
@@ -188,33 +192,66 @@ export async function analyzeAccountImagesWithGemini({
     .filter(Boolean)
     .join('\n');
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': cleanKey,
-    },
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [{ text: prompt }, ...inlineParts],
-        },
-      ],
-      generationConfig: {
-        temperature: 0.2,
-        responseMimeType: 'application/json',
+  const requestBody = JSON.stringify({
+    contents: [
+      {
+        parts: [{ text: prompt }, ...inlineParts],
       },
-    }),
+    ],
+    generationConfig: {
+      temperature: 0.2,
+      responseMimeType: 'application/json',
+    },
   });
 
-  const payload = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const apiErr = payload?.error?.message || `HTTP ${res.status}`;
-    throw new Error(`Lỗi gọi Gemini AI: ${apiErr}`);
+  // Thử lần lượt các model; nếu Google báo model ngừng hỗ trợ thì tự chuyển sang model được gợi ý / model kế tiếp.
+  const queue = [...GEMINI_MODEL_CANDIDATES];
+  const tried = new Set();
+  let payload = null;
+  let lastErr = '';
+  while (queue.length > 0) {
+    const model = queue.shift();
+    if (tried.has(model)) continue;
+    tried.add(model);
+
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': cleanKey,
+      },
+      body: requestBody,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      payload = data;
+      break;
+    }
+
+    lastErr = data?.error?.message || `HTTP ${res.status}`;
+    const isModelUnavailable =
+      res.status === 404 ||
+      /no longer available|not found|is not supported|deprecated|update your code to use/i.test(lastErr);
+    if (!isModelUnavailable) {
+      throw new Error(`Lỗi gọi Gemini AI: ${lastErr}`);
+    }
+    const suggested = lastErr.match(/models\/([a-z0-9.\-]+)/gi) || [];
+    for (const s of suggested) {
+      const name = s.replace(/^models\//i, '').replace(/[.\-]+$/, '');
+      if (name && !tried.has(name)) queue.unshift(name);
+    }
   }
 
-  const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  if (!payload) {
+    throw new Error(`Lỗi gọi Gemini AI: ${lastErr || 'Không tìm thấy model khả dụng.'}`);
+  }
+
+  const rawText = (payload?.candidates?.[0]?.content?.parts || [])
+    .filter((p) => typeof p?.text === 'string' && !p.thought)
+    .map((p) => p.text)
+    .join('')
+    .trim();
   if (!rawText) {
     throw new Error('AI không trả về dữ liệu phân tích. Vui lòng thử lại.');
   }
