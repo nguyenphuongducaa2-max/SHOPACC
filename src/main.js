@@ -246,18 +246,8 @@ function getFilteredAccounts() {
     if (price === 'over1500' && acc.price <= 1500000) return false;
 
     if (q) {
-      const haystack = [
-        acc.code,
-        `#${acc.code}`,
-        acc.title,
-        acc.rank,
-        acc.loginType,
-        acc.description,
-        ...(acc.highlightSkins || []),
-      ]
-        .join(' ')
-        .toLowerCase();
-      if (!haystack.includes(q)) return false;
+      const normCode = q.replace(/^#/, '');
+      if (!String(acc.code || '').toLowerCase().includes(normCode)) return false;
     }
     return true;
   });
@@ -312,7 +302,7 @@ function renderCatalog() {
     grid.innerHTML = `
       <div class="empty-state">
         <h2>Không tìm thấy tài khoản phù hợp</h2>
-        <p>Thử xoá bộ lọc hoặc tìm theo tên Skin / bậc Rank khác.</p>
+        <p>Thử xoá bộ lọc hoặc kiểm tra lại Mã Acc / bậc Rank khác.</p>
         <button type="button" class="btn btn-outline-gold btn-sm" id="empty-reset-btn">
           Xem toàn bộ kho Acc
         </button>
@@ -392,19 +382,7 @@ function renderCatalog() {
             ${
               visibleSkins.length > 0
                 ? `<div class="skin-tags">
-                    ${visibleSkins
-                      .map(
-                        (s) => `
-                        <button
-                          type="button"
-                          class="skin-tag skin-tag--clickable"
-                          data-filter-skin="${escapeHtml(s)}"
-                          title="Lọc Acc có ${escapeHtml(s)}"
-                        >
-                          ${escapeHtml(s)}
-                        </button>`
-                      )
-                      .join('')}
+                    ${visibleSkins.map((s) => `<span class="skin-tag">${escapeHtml(s)}</span>`).join('')}
                     ${
                       extraCount > 0
                         ? `<span class="skin-tag skin-tag--more">+${extraCount}</span>`
@@ -629,16 +607,7 @@ function openDetailModal(accountId) {
                 </p>
                 <div class="skin-tags">
                   ${acc.highlightSkins
-                    .map(
-                      (s) => `
-                      <button
-                        type="button"
-                        class="skin-tag skin-tag--clickable"
-                        data-filter-skin="${escapeHtml(s)}"
-                      >
-                        ${escapeHtml(s)}
-                      </button>`
-                    )
+                    .map((s) => `<span class="skin-tag">${escapeHtml(s)}</span>`)
                     .join('')}
                 </div>
               </div>`
@@ -1593,21 +1562,6 @@ function wireEvents() {
       if (acc) {
         await copyTextToClipboard(buildOrderMessage(acc));
         showToast(`Đã sao chép Mã #${acc.code} kèm thông tin Acc!`);
-      }
-      return;
-    }
-
-    const skinFilterBtn = e.target.closest('[data-filter-skin]');
-    if (skinFilterBtn) {
-      e.stopPropagation();
-      const skin = skinFilterBtn.getAttribute('data-filter-skin') || '';
-      if (skin) {
-        state.filters.search = skin;
-        syncFilterUI();
-        renderCatalog();
-        closeDetailModal();
-        showToast(`Đang lọc các Acc có "${skin}"`);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
       }
       return;
     }
