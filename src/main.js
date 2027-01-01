@@ -1298,8 +1298,8 @@ function isValidImageString(val) {
   if (typeof val !== 'string' || val.length < 1 || val.length > 180000) return false;
   return (
     /^\/api\/images\/[A-Za-z0-9_-]{8,48}$/.test(val) ||
-    /^\/assets\/[a-zA-Z0-9._-]+$/.test(val) ||
-    /^https:\/\/.+/.test(val) ||
+    /^\/assets\/[A-Za-z0-9._-]+$/.test(val) ||
+    (val.length >= 8 && val.length <= 300 && /^https:\/\/[A-Za-z0-9./:?&_=%+#~@-]+$/.test(val)) ||
     /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(val)
   );
 }
@@ -1338,10 +1338,10 @@ async function handleSaveAccount(e) {
   const heroesCount = Math.round(Number(document.getElementById('acc-heroes').value) || 1);
   const skinsCount = Math.round(Number(document.getElementById('acc-skins').value) || 0);
   const arcanaLevel = Math.round(Number(document.getElementById('acc-arcana').value) || 90);
-  const winRate = Math.min(
-    100,
-    Math.max(0, Number(Number(document.getElementById('acc-winrate').value || 50).toFixed(1)))
-  );
+  const rawWin = Number(String(document.getElementById('acc-winrate').value || '50').replace(',', '.'));
+  const winRate = Number.isFinite(rawWin)
+    ? Math.min(100, Math.max(0, Number(rawWin.toFixed(1))))
+    : 50;
   const featured = Boolean(document.getElementById('acc-featured').checked);
   const description = document.getElementById('acc-description').value.trim().slice(0, 2000);
 
@@ -1377,7 +1377,9 @@ async function handleSaveAccount(e) {
     return;
   }
   if (!isValidImageString(coverImage)) {
-    setAdminAlert('Ảnh bìa phải là ảnh tải từ máy, ảnh mẫu, hoặc link bắt đầu bằng https://.');
+    setAdminAlert(
+      'Ảnh bìa không hợp lệ (chỉ nhận ảnh tải từ máy, ảnh mẫu, hoặc link https:// không chứa khoảng trắng/ký tự đặc biệt, tối đa 300 ký tự).'
+    );
     return;
   }
 
@@ -1404,8 +1406,10 @@ async function handleSaveAccount(e) {
     updatedAt: serverTimestamp(),
   };
 
+  let savedId = editId;
+  let savedOk = false;
   try {
-    let savedId = editId;
+    await auth.currentUser.getIdToken();
     if (editId) {
       await updateDoc(doc(db, 'accounts', editId), basePayload);
       showToast(`Đã cập nhật Acc #${rawCode}! Sẵn sàng copy bài Zalo & Facebook.`);
@@ -1418,15 +1422,19 @@ async function handleSaveAccount(e) {
       savedId = createdRef.id;
       showToast(`Đã đăng Acc mới #${rawCode} lên Web! Sẵn sàng copy bài Zalo & Facebook.`);
     }
-    const savedSnapshot = {
-      id: savedId,
-      ...basePayload,
-    };
-    state.activeShareAccountId = savedId;
-    switchAdminTab('share');
-    renderShareComposer(savedSnapshot);
+    savedOk = true;
   } catch (err) {
-    setAdminAlert('Không thể lưu dữ liệu tài khoản. Vui lòng kiểm tra quyền quản trị.');
+    const errCode = err?.code || 'unknown';
+    const errMsg = err?.message || String(err || '');
+    if (errCode === 'unavailable' || errCode === 'deadline-exceeded') {
+      setAdminAlert('Kết nối mạng tạm thời gián đoạn khi lưu tài khoản. Vui lòng bấm Lưu lại.');
+    } else if (errCode === 'permission-denied') {
+      setAdminAlert(
+        `Không thể lưu tài khoản (permission-denied). Hãy thử Đăng xuất rồi Đăng nhập lại đúng Gmail Chủ Shop, hoặc kiểm tra xem có ô dữ liệu nào vượt giới hạn không. [${errMsg}]`
+      );
+    } else {
+      setAdminAlert(`Không thể lưu dữ liệu tài khoản (${errCode}): ${errMsg}`);
+    }
     handleFirestoreError(
       err,
       editId ? OperationType.UPDATE : OperationType.CREATE,
@@ -1434,6 +1442,20 @@ async function handleSaveAccount(e) {
     );
   } finally {
     if (saveBtn) saveBtn.disabled = false;
+  }
+
+  if (savedOk) {
+    try {
+      const savedSnapshot = {
+        id: savedId,
+        ...basePayload,
+      };
+      state.activeShareAccountId = savedId;
+      switchAdminTab('share');
+      renderShareComposer(savedSnapshot);
+    } catch (uiErr) {
+      console.error('Post-save share composer error:', uiErr);
+    }
   }
 }
 
