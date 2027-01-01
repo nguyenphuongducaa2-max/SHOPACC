@@ -26,13 +26,13 @@ const adminDb = getFirestore(adminApp, firebaseConfig.firestoreDatabaseId);
 
 const DEFAULT_SHOP_CONFIG = {
   shopName: 'Kho Acc Nguyễn Đức',
-  tagline: 'Acc Liên Quân tuyển chọn • Xem nhanh, chốt gọn',
-  zaloUrl: 'https://zalo.me/0901234567',
-  zaloDisplay: '0901.234.567',
-  messengerUrl: 'https://m.me/khoaccnguyenduc',
-  messengerDisplay: 'm.me/khoaccnguyenduc',
+  tagline: 'Acc Ngon - Bổ - Rẻ - An toàn',
+  zaloUrl: 'https://zalo.me/0374173848',
+  zaloDisplay: '037.417.3848',
+  messengerUrl: 'https://www.facebook.com/share/1CfDopH1rj/',
+  messengerDisplay: 'Facebook Nguyễn Đức',
   warrantyPolicy:
-    'Đúng ảnh thực tế 100%, hỗ trợ đổi mật khẩu và bàn giao trắng thông tin ngay sau khi chốt mã Acc.',
+    'Cam kết đúng hình chụp thực tế 100%, hỗ trợ đổi mật khẩu và bàn giao trắng thông tin ngay sau khi chốt mã Acc.',
 };
 
 function buildInitialDemoAccounts(nowTs) {
@@ -307,6 +307,15 @@ async function ensureInitialStorefrontData() {
           patch.messengerDisplay = DEFAULT_SHOP_CONFIG.messengerDisplay;
         }
         await configRef.update(patch);
+      } else if (
+        existingCfg.shopName === 'Shop acc Nguyễn Đức' &&
+        existingCfg.messengerDisplay === 'm.me/arenavaultvn'
+      ) {
+        await configRef.update({
+          shopName: 'Kho Acc Nguyễn Đức',
+          messengerDisplay: 'Facebook Nguyễn Đức',
+          updatedAt: Timestamp.now(),
+        });
       }
     }
   })().finally(() => {
