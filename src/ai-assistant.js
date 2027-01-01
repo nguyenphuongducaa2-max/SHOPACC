@@ -370,31 +370,37 @@ export function buildZaloGroupPost(acc, shopConfig, origin = window.location.ori
     .join('\n');
 }
 
+const ZALO_GROUP_BOX_URL = 'https://zalo.me/g/xqubxkelichrxggpfvsh';
+
+// Giá rút gọn kiểu shop: 4.200.000 -> "4m2", 4.000.000 -> "4m", 1.250.000 -> "1m25", 850.000 -> "850k"
+export function formatShortPrice(val) {
+  const p = Math.max(0, Math.round(Number(val) || 0));
+  if (p >= 1000000) {
+    const millions = Math.floor(p / 1000000);
+    const rest = String(p % 1000000).padStart(6, '0').replace(/0+$/, '');
+    return `${millions}m${rest}`;
+  }
+  if (p >= 1000 && p % 1000 === 0) {
+    return `${p / 1000}k`;
+  }
+  return fmtPrice(p);
+}
+
 export function buildFacebookPost(acc, shopConfig, origin = window.location.origin) {
   const link = buildAccountDirectUrl(acc.code, origin);
-  const skinsLine =
-    Array.isArray(acc.highlightSkins) && acc.highlightSkins.length > 0
-      ? `🌟 Dàn Skin nổi bật: ${acc.highlightSkins.slice(0, 6).join(' • ')}`
-      : null;
+  const zaloPhone = String(shopConfig.zaloDisplay || '0374173848').replace(/[^0-9]/g, '') || '0374173848';
 
   return [
-    `⚡ [${String(shopConfig.shopName || 'Kho Acc Nguyễn Đức').toUpperCase()}] LÊN KỆ MÃ #${acc.code} ⚡`,
-    `${acc.title}`,
+    `⚡ MÃ #${acc.code} ⚡ - #${formatShortPrice(acc.price)}`,
     '',
     `🎮 Thông số chi tiết:`,
     `- Bậc Rank: ${acc.rank} (Tỉ lệ thắng ${acc.winRate}%)`,
-    `- Sở hữu: ${acc.heroesCount} Tướng • ${acc.skinsCount} Trang phục • Bảng ngọc ${acc.arcanaLevel}`,
-    `- Liên kết: ${acc.loginType}`,
-    skinsLine,
-    acc.description ? `- Ghi chú: ${acc.description}` : null,
+    `- Sở hữu: ${acc.heroesCount} Tướng • ${acc.skinsCount} Trang phục`,
     '',
-    `💰 Giá giao lưu: ${fmtPrice(acc.price)}`,
-    `✅ ${shopConfig.warrantyPolicy}`,
     `🔎 Soi full ảnh HD sắc nét tại: ${link}`,
-    `📩 Nhắn Zalo ${shopConfig.zaloDisplay} hoặc inbox trực tiếp để chốt mã #${acc.code} ngay!`,
+    `🔎 Box Zalo: ${ZALO_GROUP_BOX_URL}`,
+    `📩 Zalo ${zaloPhone}`,
     '',
-    '#LienQuanMobile #KhoAccNguyenDuc #AccLienQuan #ShopAccLienQuan',
-  ]
-    .filter((line) => line !== null)
-    .join('\n');
+    '#LienQuanMobile #KhoAccNguyenDuc #AccLienQuan',
+  ].join('\n');
 }
