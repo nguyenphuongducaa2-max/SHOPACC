@@ -1,18 +1,19 @@
-# ARENA VAULT VN — Shop Trưng Bày Acc Liên Quân
+# Kho Acc Nguyễn Đức — Trưng Bày & Giao Dịch Acc Liên Quân
 
-Trang web trưng bày và quản lý danh mục tài khoản Liên Quân Mobile với bộ lọc nhanh, xem chi tiết nhiều ảnh, tự động sao chép mã Acc khi liên hệ Zalo/Messenger và bảng quản trị đăng nhập Google.
+Trang web trưng bày và quản lý danh mục tài khoản Liên Quân Mobile tối ưu trải nghiệm duyệt Acc nhanh, lọc một chạm, xem ảnh phóng to và chốt mã tự động qua Zalo/Messenger.
 
-## Tính năng chính
+## Tính năng nổi bật (v2)
 
-- **Trang trưng bày công khai**: Hiển thị Acc tâm điểm (VIP), danh sách tài khoản với thông số Rank, Tướng, Skin, Bảng Ngọc, Tỉ lệ thắng và trạng thái (`Còn hàng` / `Đang giữ` / `Đã bán`).
-- **Tìm kiếm & lọc tức thì**: Tìm theo mã Acc (`#LQ-8801`), tên skin hiếm; lọc theo bậc Rank, khoảng giá, trạng thái và sắp xếp linh hoạt.
-- **Tự động Copy Mã Acc**: Khi nhấn **Mua Zalo** hoặc **Nhắn Messenger**, hệ thống tự động sao chép nội dung hỏi mua kèm mã Acc và giá vào clipboard trước khi mở khung chat.
-- **Bảng Quản trị Chủ Shop**: Đăng nhập Google để thêm/sửa/xoá Acc, đổi trạng thái nhanh, chọn ảnh mẫu hoặc tải ảnh chụp màn hình từ máy (tự động nén trên trình duyệt), và tuỳ chỉnh thông tin liên hệ Shop.
+- **Vào trang thấy Acc ngay**: Lược bỏ banner thừa, tập trung toàn bộ không gian cho danh sách Acc kèm trạng thái trực tiếp (`Còn hàng` / `Đang giữ` / `Đã bán`).
+- **Tìm kiếm & lọc 1 chạm**: Gõ mã Acc hoặc tên skin (phím tắt `/`), chọn nhanh chip **Giá** (`< 500K`, `500K–1.5Tr`, `> 1.5Tr`), chip **Rank**, sắp xếp ưu tiên Acc còn hàng & VIP, hoặc bấm trực tiếp vào thẻ Skin để lọc các Acc cùng có Skin đó.
+- **Trình xem ảnh & thông số chuyên nghiệp**: Lướt nhiều ảnh bằng nút mũi tên / bàn phím (`←` / `→`) / vuốt ngang trên điện thoại, phóng to toàn màn hình (Lightbox), chuyển nhanh **Acc trước / Acc sau** ngay trong modal và chia sẻ link trực tiếp từng Acc (`?acc=LQ-8801`).
+- **Tự động Copy Mã Acc**: Bấm vào mã `#LQ-8801`, nút **Chốt Zalo** hoặc **Nhắn Messenger** để tự động sao chép nội dung hỏi mua kèm mã Acc và giá vào clipboard.
+- **Bảng Quản trị Chủ Shop**: Đăng nhập Google để thêm/sửa/xoá Acc, đổi nhanh trạng thái, tải ảnh chụp màn hình từ máy (tự nén) và cập nhật thông tin liên hệ Shop.
 
 ## Cấu trúc dự án
 
 - `server.js` — Express server phục vụ frontend tĩnh, API danh mục công khai (`/api/catalog`) và endpoint quản trị đã xác thực ID token (`/api/admin/seed-demo`).
-- `src/main.js` — Logic frontend, bộ lọc, modal chi tiết và bảng quản trị kết nối Firestore thời gian thực.
+- `src/main.js` — Logic frontend, bộ lọc một chạm, gallery/lightbox và bảng quản trị Firestore thời gian thực.
 - `src/firebase.js` — Khởi tạo Firebase Web SDK và xử lý lỗi Firestore.
 - `public/` — Giao diện `index.html`, `styles.css`, bundle `bundle.js` và thư mục ảnh `assets/`.
 - `firestore.rules` — Quy tắc bảo mật Firestore (chỉ tài khoản quản trị được xác thực mới có quyền ghi).

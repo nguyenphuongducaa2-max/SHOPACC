@@ -25,14 +25,14 @@ const adminAuth = getAuth(adminApp);
 const adminDb = getFirestore(adminApp, firebaseConfig.firestoreDatabaseId);
 
 const DEFAULT_SHOP_CONFIG = {
-  shopName: 'ARENA VAULT VN',
-  tagline: 'Kho Acc Liên Quân Tuyển Chọn • Skin SSS, Thứ Nguyên & Trắng Thông Tin',
+  shopName: 'Kho Acc Nguyễn Đức',
+  tagline: 'Acc Liên Quân tuyển chọn • Xem nhanh, chốt gọn',
   zaloUrl: 'https://zalo.me/0901234567',
   zaloDisplay: '0901.234.567',
-  messengerUrl: 'https://m.me/arenavaultvn',
-  messengerDisplay: 'm.me/arenavaultvn',
+  messengerUrl: 'https://m.me/khoaccnguyenduc',
+  messengerDisplay: 'm.me/khoaccnguyenduc',
   warrantyPolicy:
-    'Cam kết đúng hình chụp thực tế 100%, hỗ trợ đổi mật khẩu và bàn giao trắng thông tin ngay sau khi chốt mã Acc.',
+    'Đúng ảnh thực tế 100%, hỗ trợ đổi mật khẩu và bàn giao trắng thông tin ngay sau khi chốt mã Acc.',
 };
 
 function buildInitialDemoAccounts(nowTs) {
@@ -291,6 +291,23 @@ async function ensureInitialStorefrontData() {
         }
       }
       await batch.commit();
+    } else {
+      const existingCfg = configSnap.data() || {};
+      if (existingCfg.shopName === 'ARENA VAULT VN') {
+        const patch = {
+          shopName: DEFAULT_SHOP_CONFIG.shopName,
+          tagline: DEFAULT_SHOP_CONFIG.tagline,
+          warrantyPolicy: DEFAULT_SHOP_CONFIG.warrantyPolicy,
+          updatedAt: Timestamp.now(),
+        };
+        if (existingCfg.messengerUrl === 'https://m.me/arenavaultvn') {
+          patch.messengerUrl = DEFAULT_SHOP_CONFIG.messengerUrl;
+        }
+        if (existingCfg.messengerDisplay === 'm.me/arenavaultvn') {
+          patch.messengerDisplay = DEFAULT_SHOP_CONFIG.messengerDisplay;
+        }
+        await configRef.update(patch);
+      }
     }
   })().finally(() => {
     bootstrapPromise = null;

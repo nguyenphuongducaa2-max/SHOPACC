@@ -29,6 +29,7 @@
 /firebase-blueprint.json
 /bun.lock
 /package-lock.json
+/nguyenphuongducaa2-max/
 *.map
 *.d.ts
 *.tsbuildinfo

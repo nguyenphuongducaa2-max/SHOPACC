@@ -36,18 +36,21 @@ const ALLOWED_RANKS = [
 ];
 const ALLOWED_LOGINS = ['Trắng thông tin', 'Garena sạch', 'Facebook sạch'];
 const ALLOWED_STATUSES = ['available', 'reserved', 'sold'];
+const STATUS_WEIGHT = { available: 0, reserved: 1, sold: 2 };
 
 const state = {
   accounts: [],
+  filteredAccounts: [],
+  loaded: false,
   shopConfig: {
-    shopName: 'ARENA VAULT VN',
-    tagline: 'Kho Acc Liên Quân Tuyển Chọn • Skin SSS, Thứ Nguyên & Trắng Thông Tin',
+    shopName: 'Kho Acc Nguyễn Đức',
+    tagline: 'Acc Liên Quân tuyển chọn • Xem nhanh, chốt gọn',
     zaloUrl: 'https://zalo.me/0901234567',
     zaloDisplay: '0901.234.567',
-    messengerUrl: 'https://m.me/arenavaultvn',
-    messengerDisplay: 'm.me/arenavaultvn',
+    messengerUrl: 'https://m.me/khoaccnguyenduc',
+    messengerDisplay: 'm.me/khoaccnguyenduc',
     warrantyPolicy:
-      'Cam kết đúng hình chụp thực tế 100%, hỗ trợ đổi mật khẩu và bàn giao trắng thông tin ngay sau khi chốt mã Acc.',
+      'Đúng ảnh thực tế 100%, hỗ trợ đổi mật khẩu và bàn giao trắng thông tin ngay sau khi chốt mã Acc.',
   },
   adminEmail: DEFAULT_ADMIN_EMAIL,
   user: null,
@@ -56,14 +59,18 @@ const state = {
     search: '',
     rank: 'all',
     price: 'all',
-    sort: 'newest',
+    sort: 'smart',
   },
+  activeDetailId: null,
+  activeGalleryImages: [],
+  activeGalleryIndex: 0,
   editorCover: '/assets/skin-cyber-gold.jpg',
   editorGallery: [],
 };
 
 let unsubAccounts = null;
 let unsubShopConfig = null;
+let deepLinkHandled = false;
 
 function formatVnd(amount) {
   return `${Math.max(0, Math.round(Number(amount) || 0)).toLocaleString('vi-VN')}đ`;
@@ -73,6 +80,13 @@ function statusLabel(status) {
   if (status === 'reserved') return 'Đang giữ';
   if (status === 'sold') return 'Đã bán';
   return 'Còn hàng';
+}
+
+function computeDiscountPct(price, originalPrice) {
+  const p = Number(price) || 0;
+  const orig = Number(originalPrice) || 0;
+  if (orig <= p || orig <= 0) return 0;
+  return Math.round(((orig - p) / orig) * 100);
 }
 
 function escapeHtml(str) {
@@ -97,11 +111,11 @@ function showToast(message) {
   container.appendChild(el);
   setTimeout(() => {
     el.remove();
-  }, 4200);
+  }, 3600);
 }
 
 function buildOrderMessage(acc) {
-  return `Chào shop, mình quan tâm Acc Liên Quân mã #${acc.code} (${acc.rank} • ${acc.heroesCount} Tướng • ${acc.skinsCount} Skin) giá ${formatVnd(acc.price)}. Acc này còn không ạ?`;
+  return `Chào ${state.shopConfig.shopName}, mình quan tâm Acc Liên Quân mã #${acc.code} (${acc.rank} • ${acc.heroesCount} Tướng • ${acc.skinsCount} Skin) giá ${formatVnd(acc.price)}. Acc này còn không ạ?`;
 }
 
 async function copyTextToClipboard(text) {
@@ -132,16 +146,27 @@ async function copyTextToClipboard(text) {
 async function handleContactAction(acc, channel) {
   const msg = buildOrderMessage(acc);
   await copyTextToClipboard(msg);
-  const channelName = channel === 'zalo' ? 'Zalo' : 'Facebook Messenger';
-  showToast(`Đã copy Mã #${acc.code}! Hãy Dán (Paste) tin nhắn vào khung chat ${channelName}.`);
+  const channelName = channel === 'zalo' ? 'Zalo' : 'Messenger';
+  showToast(`Đã copy Mã #${acc.code}! Dán (Paste) ngay vào khung chat ${channelName}.`);
   const targetUrl =
     channel === 'zalo' ? state.shopConfig.zaloUrl : state.shopConfig.messengerUrl;
   window.open(targetUrl, '_blank', 'noopener,noreferrer');
 }
 
+function updateUrlQueryForAccount(code) {
+  try {
+    const u = new URL(window.location.href);
+    if (code) u.searchParams.set('acc', code);
+    else u.searchParams.delete('acc');
+    window.history.replaceState({}, '', u.toString());
+  } catch {
+    // Ignore history API restrictions
+  }
+}
+
 function applyShopBranding() {
   const cfg = state.shopConfig;
-  document.title = `${cfg.shopName} — Trưng Bày & Giao Dịch Acc Liên Quân`;
+  document.title = `${cfg.shopName} — Danh Mục Acc Liên Quân Tuyển Chọn`;
 
   const setTxt = (id, val) => {
     const el = document.getElementById(id);
@@ -155,7 +180,6 @@ function applyShopBranding() {
   setTxt('header-shop-name', cfg.shopName);
   setTxt('header-shop-tagline', cfg.tagline);
   setTxt('header-zalo-label', cfg.zaloDisplay);
-  setTxt('hero-warranty-text', cfg.warrantyPolicy);
   setTxt('footer-shop-name', cfg.shopName);
   setTxt('footer-warranty-note', cfg.warrantyPolicy);
 
@@ -164,7 +188,6 @@ function applyShopBranding() {
   setHref('header-messenger-link', cfg.messengerUrl);
   setHref('footer-messenger-link', cfg.messengerUrl);
 
-  // Sync settings form inputs if not actively focused
   const activeId = document.activeElement?.id || '';
   if (!activeId.startsWith('cfg-')) {
     const assignVal = (id, val) => {
@@ -181,81 +204,26 @@ function applyShopBranding() {
   }
 }
 
-function renderHeroMetricsAndSpotlight() {
-  const availableAccs = state.accounts.filter((a) => a.status === 'available');
-  const totalSkins = state.accounts.reduce((sum, a) => sum + (Number(a.skinsCount) || 0), 0);
-  const minPrice =
-    availableAccs.length > 0
-      ? Math.min(...availableAccs.map((a) => Number(a.price) || 0))
-      : 0;
+function updateLiveCounts() {
+  const total = state.accounts.length;
+  const available = state.accounts.filter((a) => a.status === 'available').length;
+  const reserved = state.accounts.filter((a) => a.status === 'reserved').length;
+  const sold = state.accounts.filter((a) => a.status === 'sold').length;
 
-  const availEl = document.getElementById('stat-available-count');
-  const skinsEl = document.getElementById('stat-total-skins');
-  const minEl = document.getElementById('stat-min-price');
+  const setTxt = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = String(val);
+  };
 
-  if (availEl) availEl.textContent = String(availableAccs.length);
-  if (skinsEl) skinsEl.textContent = `${totalSkins.toLocaleString('vi-VN')}+`;
-  if (minEl) minEl.textContent = minPrice > 0 ? formatVnd(minPrice) : 'Liên hệ';
+  setTxt('count-all', total);
+  setTxt('count-available', available);
+  setTxt('count-reserved', reserved);
+  setTxt('count-sold', sold);
 
-  const spotlightContainer = document.getElementById('hero-spotlight-container');
-  if (!spotlightContainer) return;
-
-  const spotlight =
-    availableAccs.find((a) => a.featured) ||
-    availableAccs[0] ||
-    state.accounts[0];
-
-  if (!spotlight) {
-    spotlightContainer.innerHTML = '';
-    return;
+  const stockBadge = document.getElementById('header-stock-badge');
+  if (stockBadge) {
+    stockBadge.textContent = `${available} acc còn hàng`;
   }
-
-  const skinsHtml = (spotlight.highlightSkins || [])
-    .slice(0, 3)
-    .map((s) => `<span class="skin-tag">${escapeHtml(s)}</span>`)
-    .join('');
-
-  spotlightContainer.innerHTML = `
-    <article class="spotlight-card" id="hero-spotlight-card">
-      <div class="spotlight-media" data-open-detail="${escapeHtml(spotlight.id)}" style="cursor:pointer">
-        <img src="${escapeHtml(spotlight.coverImage)}" alt="${escapeHtml(spotlight.title)}" />
-        <div class="spotlight-overlay">
-          <div class="spotlight-top-row">
-            <span class="vip-tag">Acc Tâm Điểm • #${escapeHtml(spotlight.code)}</span>
-            <span class="status-badge status-badge--${escapeHtml(spotlight.status)}">
-              ${escapeHtml(statusLabel(spotlight.status))}
-            </span>
-          </div>
-          <div class="spotlight-top-row">
-            <span class="rank-label">Rank ${escapeHtml(spotlight.rank)}</span>
-            <span class="login-label">${escapeHtml(spotlight.loginType)} • ${spotlight.heroesCount} Tướng • ${spotlight.skinsCount} Skin</span>
-          </div>
-        </div>
-      </div>
-      <div class="spotlight-body">
-        <h2 class="spotlight-title">${escapeHtml(spotlight.title)}</h2>
-        <div class="skin-tags">${skinsHtml}</div>
-        <div class="spotlight-footer">
-          <div class="price-block">
-            <span class="price-current">${formatVnd(spotlight.price)}</span>
-            ${
-              spotlight.originalPrice > spotlight.price
-                ? `<span class="price-old">${formatVnd(spotlight.originalPrice)}</span>`
-                : ''
-            }
-          </div>
-          <div class="card-actions">
-            <button type="button" class="btn btn-ghost btn-sm" data-open-detail="${escapeHtml(spotlight.id)}">
-              Xem chi tiết
-            </button>
-            <button type="button" class="btn btn-zalo btn-sm" data-contact-zalo="${escapeHtml(spotlight.id)}">
-              Chốt Zalo
-            </button>
-          </div>
-        </div>
-      </div>
-    </article>
-  `;
 }
 
 function getFilteredAccounts() {
@@ -267,7 +235,7 @@ function getFilteredAccounts() {
 
     if (rank !== 'all') {
       if (rank === 'Vàng') {
-        if (!['Vàng', 'Bạc', 'Đồng'].includes(acc.rank)) return false;
+        if (!['Bạch Kim', 'Vàng', 'Bạc', 'Đồng'].includes(acc.rank)) return false;
       } else if (acc.rank !== rank) {
         return false;
       }
@@ -284,6 +252,7 @@ function getFilteredAccounts() {
         acc.title,
         acc.rank,
         acc.loginType,
+        acc.description,
         ...(acc.highlightSkins || []),
       ]
         .join(' ')
@@ -294,31 +263,47 @@ function getFilteredAccounts() {
   });
 
   filtered.sort((a, b) => {
+    if (sort === 'smart') {
+      const sw = (STATUS_WEIGHT[a.status] ?? 9) - (STATUS_WEIGHT[b.status] ?? 9);
+      if (sw !== 0) return sw;
+      if (a.featured !== b.featured) return a.featured ? -1 : 1;
+      return (b.createdAtMs || 0) - (a.createdAtMs || 0);
+    }
     if (sort === 'price-asc') return a.price - b.price;
     if (sort === 'price-desc') return b.price - a.price;
     if (sort === 'skins-desc') return b.skinsCount - a.skinsCount;
     return (b.createdAtMs || 0) - (a.createdAtMs || 0);
   });
 
+  state.filteredAccounts = filtered;
   return filtered;
 }
 
 function renderCatalog() {
+  updateLiveCounts();
   const list = getFilteredAccounts();
   const grid = document.getElementById('account-grid');
   const summary = document.getElementById('catalog-result-summary');
   const resetBtn = document.getElementById('reset-filters-btn');
+  const searchClearBtn = document.getElementById('search-clear-btn');
+
+  const hasSearch = state.filters.search.trim() !== '';
+  if (searchClearBtn) searchClearBtn.hidden = !hasSearch;
 
   const hasActiveFilter =
     state.filters.status !== 'all' ||
-    state.filters.search.trim() !== '' ||
+    hasSearch ||
     state.filters.rank !== 'all' ||
     state.filters.price !== 'all';
 
   if (resetBtn) resetBtn.hidden = !hasActiveFilter;
 
   if (summary) {
-    summary.textContent = `Hiển thị ${list.length} / ${state.accounts.length} tài khoản trong kho`;
+    if (hasActiveFilter) {
+      summary.innerHTML = `Tìm thấy <strong>${list.length}</strong> / ${state.accounts.length} tài khoản phù hợp`;
+    } else {
+      summary.innerHTML = `Đang trưng bày <strong>${list.length}</strong> tài khoản`;
+    }
   }
 
   if (!grid) return;
@@ -326,8 +311,8 @@ function renderCatalog() {
   if (list.length === 0) {
     grid.innerHTML = `
       <div class="empty-state">
-        <h3>Không tìm thấy tài khoản phù hợp</h3>
-        <p>Thử xoá bộ lọc hoặc tìm với tên Skin / bậc Rank khác.</p>
+        <h2>Không tìm thấy tài khoản phù hợp</h2>
+        <p>Thử xoá bộ lọc hoặc tìm theo tên Skin / bậc Rank khác.</p>
         <button type="button" class="btn btn-outline-gold btn-sm" id="empty-reset-btn">
           Xem toàn bộ kho Acc
         </button>
@@ -343,51 +328,89 @@ function renderCatalog() {
       const visibleSkins = skins.slice(0, 3);
       const extraCount = Math.max(0, skins.length - visibleSkins.length);
       const isSold = acc.status === 'sold';
+      const photoCount = 1 + (acc.galleryImages || []).length;
+      const discountPct = computeDiscountPct(acc.price, acc.originalPrice);
 
       return `
         <article class="acc-card ${isSold ? 'is-sold' : ''}" id="card-${escapeHtml(acc.id)}">
           <div class="acc-media" data-open-detail="${escapeHtml(acc.id)}">
             <img src="${escapeHtml(acc.coverImage)}" alt="${escapeHtml(acc.title)}" loading="lazy" />
             <div class="acc-media-top">
-              <span class="code-badge">#${escapeHtml(acc.code)}</span>
+              <div class="media-top-left">
+                <button
+                  type="button"
+                  class="code-badge code-badge--btn"
+                  data-copy-code="${escapeHtml(acc.id)}"
+                  title="Bấm để sao chép Mã #${escapeHtml(acc.code)}"
+                >
+                  #${escapeHtml(acc.code)}
+                </button>
+                ${acc.featured && !isSold ? '<span class="vip-mini-badge">VIP</span>' : ''}
+              </div>
               <span class="status-badge status-badge--${escapeHtml(acc.status)}">
                 ${escapeHtml(statusLabel(acc.status))}
               </span>
             </div>
             <div class="acc-media-bottom">
-              <span class="rank-label">${escapeHtml(acc.rank)}</span>
-              <span class="login-label">${escapeHtml(acc.loginType)}</span>
+              <div class="rank-login-wrap">
+                <span class="rank-label">${escapeHtml(acc.rank)}</span>
+                <span class="spec-dot">•</span>
+                <span class="login-label">${escapeHtml(acc.loginType)}</span>
+              </div>
+              ${
+                photoCount > 1
+                  ? `<span class="photo-count-pill">${photoCount} ảnh</span>`
+                  : ''
+              }
             </div>
           </div>
 
           <div class="acc-content">
-            <h3 class="acc-title" data-open-detail="${escapeHtml(acc.id)}">
+            <h2 class="acc-title" data-open-detail="${escapeHtml(acc.id)}">
               ${escapeHtml(acc.title)}
-            </h3>
+            </h2>
 
-            <div class="acc-stats-bar">
-              <div class="stat-cell">
-                <span class="stat-num">${acc.heroesCount}</span>
-                <span class="stat-cap">Tướng</span>
-              </div>
-              <div class="stat-cell">
-                <span class="stat-num">${acc.skinsCount}</span>
-                <span class="stat-cap">Trang phục</span>
-              </div>
-              <div class="stat-cell">
-                <span class="stat-num">${acc.arcanaLevel}</span>
-                <span class="stat-cap">Cấp Ngọc</span>
-              </div>
+            <div class="acc-spec-line">
+              <span><strong>${acc.heroesCount}</strong> Tướng</span>
+              <span class="spec-dot">•</span>
+              <span><strong>${acc.skinsCount}</strong> Skin</span>
+              <span class="spec-dot">•</span>
+              <span>Ngọc <strong>${acc.arcanaLevel}</strong></span>
+              <span class="spec-dot">•</span>
+              <span>WR <strong>${acc.winRate}%</strong></span>
             </div>
 
             <div class="skin-tags">
-              ${visibleSkins.map((s) => `<span class="skin-tag">${escapeHtml(s)}</span>`).join('')}
-              ${extraCount > 0 ? `<span class="skin-tag skin-tag--more">+${extraCount} skin</span>` : ''}
+              ${visibleSkins
+                .map(
+                  (s) => `
+                  <button
+                    type="button"
+                    class="skin-tag skin-tag--clickable"
+                    data-filter-skin="${escapeHtml(s)}"
+                    title="Lọc Acc có ${escapeHtml(s)}"
+                  >
+                    ${escapeHtml(s)}
+                  </button>`
+                )
+                .join('')}
+              ${
+                extraCount > 0
+                  ? `<span class="skin-tag skin-tag--more">+${extraCount}</span>`
+                  : ''
+              }
             </div>
 
             <div class="acc-footer">
               <div class="price-block">
-                <span class="price-current">${formatVnd(acc.price)}</span>
+                <div class="price-current-row">
+                  <span class="price-current">${formatVnd(acc.price)}</span>
+                  ${
+                    discountPct >= 5
+                      ? `<span class="discount-badge">-${discountPct}%</span>`
+                      : ''
+                  }
+                </div>
                 ${
                   acc.originalPrice > acc.price
                     ? `<span class="price-old">${formatVnd(acc.originalPrice)}</span>`
@@ -398,15 +421,14 @@ function renderCatalog() {
                 <button
                   type="button"
                   class="btn btn-ghost btn-sm"
-                  data-copy-code="${escapeHtml(acc.id)}"
-                  title="Sao chép mã Acc"
+                  data-open-detail="${escapeHtml(acc.id)}"
                 >
-                  Copy Mã
+                  Chi tiết
                 </button>
                 ${
                   isSold
-                    ? `<button type="button" class="btn btn-ghost btn-sm" data-open-detail="${escapeHtml(acc.id)}">Chi tiết</button>`
-                    : `<button type="button" class="btn btn-zalo btn-sm" data-contact-zalo="${escapeHtml(acc.id)}">Mua Zalo</button>`
+                    ? ''
+                    : `<button type="button" class="btn btn-zalo btn-sm" data-contact-zalo="${escapeHtml(acc.id)}">Chốt Zalo</button>`
                 }
               </div>
             </div>
@@ -417,22 +439,110 @@ function renderCatalog() {
     .join('');
 }
 
+function setActiveGallerySlide(index) {
+  const images = state.activeGalleryImages;
+  if (!images.length) return;
+  const wrapped = ((index % images.length) + images.length) % images.length;
+  state.activeGalleryIndex = wrapped;
+
+  const mainImg = document.getElementById('detail-active-image');
+  if (mainImg) mainImg.src = images[wrapped];
+
+  const counter = document.getElementById('detail-stage-counter');
+  if (counter) counter.textContent = `${wrapped + 1} / ${images.length}`;
+
+  document.querySelectorAll('.detail-thumb-btn').forEach((btn, idx) => {
+    btn.classList.toggle('is-active', idx === wrapped);
+  });
+
+  // Sync fullscreen lightbox if open
+  const lightbox = document.getElementById('image-lightbox');
+  if (lightbox && !lightbox.hidden) {
+    const lbImg = document.getElementById('lightbox-img');
+    const lbCap = document.getElementById('lightbox-caption');
+    if (lbImg) lbImg.src = images[wrapped];
+    if (lbCap) {
+      const acc = state.accounts.find((a) => a.id === state.activeDetailId);
+      lbCap.textContent = `${acc ? `#${acc.code} — ` : ''}Ảnh ${wrapped + 1} / ${images.length}`;
+    }
+  }
+}
+
+function openImageLightbox() {
+  if (!state.activeGalleryImages.length) return;
+  const lightbox = document.getElementById('image-lightbox');
+  const prevBtn = document.getElementById('lightbox-prev-btn');
+  const nextBtn = document.getElementById('lightbox-next-btn');
+  if (!lightbox) return;
+
+  const hasMulti = state.activeGalleryImages.length > 1;
+  if (prevBtn) prevBtn.hidden = !hasMulti;
+  if (nextBtn) nextBtn.hidden = !hasMulti;
+
+  lightbox.hidden = false;
+  setActiveGallerySlide(state.activeGalleryIndex);
+}
+
+function closeDetailModal() {
+  const modal = document.getElementById('detail-modal');
+  if (modal) modal.hidden = true;
+  state.activeDetailId = null;
+  updateUrlQueryForAccount(null);
+}
+
+function updateDetailPrevNextButtons() {
+  const list = state.filteredAccounts.length ? state.filteredAccounts : state.accounts;
+  const idx = list.findIndex((a) => a.id === state.activeDetailId);
+  const prevBtn = document.getElementById('detail-prev-acc-btn');
+  const nextBtn = document.getElementById('detail-next-acc-btn');
+  if (prevBtn) prevBtn.disabled = idx <= 0;
+  if (nextBtn) nextBtn.disabled = idx < 0 || idx >= list.length - 1;
+}
+
 function openDetailModal(accountId) {
   const acc = state.accounts.find((a) => a.id === accountId);
   if (!acc) return;
 
+  state.activeDetailId = acc.id;
   const modal = document.getElementById('detail-modal');
   const body = document.getElementById('detail-modal-body');
   if (!modal || !body) return;
 
   const allImages = [acc.coverImage, ...(acc.galleryImages || [])].filter(Boolean);
+  state.activeGalleryImages = allImages;
+  state.activeGalleryIndex = 0;
+
   const isSold = acc.status === 'sold';
+  const discountPct = computeDiscountPct(acc.price, acc.originalPrice);
 
   body.innerHTML = `
     <div class="detail-grid">
       <div>
-        <div class="detail-main-img">
-          <img id="detail-active-image" src="${escapeHtml(allImages[0])}" alt="${escapeHtml(acc.title)}" />
+        <div class="detail-stage" id="detail-gallery-stage">
+          <img
+            id="detail-active-image"
+            src="${escapeHtml(allImages[0])}"
+            alt="${escapeHtml(acc.title)}"
+            title="Bấm để phóng to ảnh"
+          />
+          ${
+            allImages.length > 1
+              ? `
+                <button type="button" class="stage-arrow stage-arrow--prev" id="stage-prev-btn" aria-label="Ảnh trước">‹</button>
+                <button type="button" class="stage-arrow stage-arrow--next" id="stage-next-btn" aria-label="Ảnh tiếp theo">›</button>
+              `
+              : ''
+          }
+          <div class="stage-counter-row">
+            ${
+              allImages.length > 1
+                ? `<span class="stage-pill" id="detail-stage-counter">1 / ${allImages.length}</span>`
+                : ''
+            }
+            <button type="button" class="stage-pill stage-zoom-btn" id="stage-zoom-btn">
+              Phóng to
+            </button>
+          </div>
         </div>
         ${
           allImages.length > 1
@@ -443,7 +553,8 @@ function openDetailModal(accountId) {
                   <button
                     type="button"
                     class="detail-thumb-btn ${idx === 0 ? 'is-active' : ''}"
-                    data-detail-img="${escapeHtml(img)}"
+                    data-detail-idx="${idx}"
+                    aria-label="Xem ảnh ${idx + 1}"
                   >
                     <img src="${escapeHtml(img)}" alt="Ảnh chi tiết ${idx + 1}" />
                   </button>`
@@ -455,11 +566,19 @@ function openDetailModal(accountId) {
       </div>
 
       <div class="detail-info">
-        <div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap">
-          <span class="code-badge">#${escapeHtml(acc.code)}</span>
+        <div class="detail-badges-row">
+          <button
+            type="button"
+            class="code-badge code-badge--btn"
+            data-copy-code="${escapeHtml(acc.id)}"
+            title="Sao chép mã #${escapeHtml(acc.code)}"
+          >
+            #${escapeHtml(acc.code)}
+          </button>
           <span class="status-badge status-badge--${escapeHtml(acc.status)}">
             ${escapeHtml(statusLabel(acc.status))}
           </span>
+          ${acc.featured && !isSold ? '<span class="vip-mini-badge">VIP</span>' : ''}
         </div>
         <h2 id="detail-modal-title">${escapeHtml(acc.title)}</h2>
 
@@ -475,11 +594,22 @@ function openDetailModal(accountId) {
         ${
           (acc.highlightSkins || []).length > 0
             ? `<div style="margin-bottom:0.8rem">
-                <p style="margin:0 0 0.4rem;font-size:0.78rem;color:var(--text-muted);font-weight:600">
-                  SKIN HIẾM NỔI BẬT (${acc.highlightSkins.length})
+                <p class="detail-skins-heading">
+                  Skin nổi bật (${acc.highlightSkins.length})
                 </p>
                 <div class="skin-tags">
-                  ${acc.highlightSkins.map((s) => `<span class="skin-tag">${escapeHtml(s)}</span>`).join('')}
+                  ${acc.highlightSkins
+                    .map(
+                      (s) => `
+                      <button
+                        type="button"
+                        class="skin-tag skin-tag--clickable"
+                        data-filter-skin="${escapeHtml(s)}"
+                      >
+                        ${escapeHtml(s)}
+                      </button>`
+                    )
+                    .join('')}
                 </div>
               </div>`
             : ''
@@ -489,15 +619,20 @@ function openDetailModal(accountId) {
 
         <div class="detail-contact-box">
           <div class="detail-price-row">
-            <div>
-              <span class="price-current" style="font-size:1.45rem">${formatVnd(acc.price)}</span>
+            <div class="price-current-row">
+              <span class="detail-price-main">${formatVnd(acc.price)}</span>
+              ${
+                discountPct >= 5
+                  ? `<span class="discount-badge">-${discountPct}%</span>`
+                  : ''
+              }
               ${
                 acc.originalPrice > acc.price
-                  ? `<span class="price-old" style="margin-left:0.5rem">${formatVnd(acc.originalPrice)}</span>`
+                  ? `<span class="price-old">${formatVnd(acc.originalPrice)}</span>`
                   : ''
               }
             </div>
-            <span style="font-size:0.78rem;color:var(--text-muted)">Tự động copy Mã #${escapeHtml(acc.code)}</span>
+            <span class="detail-copy-hint">Tự copy #${escapeHtml(acc.code)}</span>
           </div>
 
           <div class="detail-cta-stack">
@@ -522,7 +657,7 @@ function openDetailModal(accountId) {
               class="btn btn-ghost btn-sm detail-copy-btn"
               data-copy-code="${escapeHtml(acc.id)}"
             >
-              Sao chép Mã Acc & nội dung hỏi mua
+              Sao chép Mã #${escapeHtml(acc.code)} & nội dung hỏi mua
             </button>
           </div>
         </div>
@@ -530,17 +665,53 @@ function openDetailModal(accountId) {
     </div>
   `;
 
-  body.querySelectorAll('[data-detail-img]').forEach((btn) => {
+  // Wire gallery thumbnails, arrows, zoom, and touch swipe
+  body.querySelectorAll('[data-detail-idx]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const src = btn.getAttribute('data-detail-img');
-      const mainImg = document.getElementById('detail-active-image');
-      if (mainImg && src) mainImg.src = src;
-      body.querySelectorAll('.detail-thumb-btn').forEach((b) => b.classList.remove('is-active'));
-      btn.classList.add('is-active');
+      setActiveGallerySlide(Number(btn.getAttribute('data-detail-idx')));
     });
   });
 
+  document.getElementById('stage-prev-btn')?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    setActiveGallerySlide(state.activeGalleryIndex - 1);
+  });
+  document.getElementById('stage-next-btn')?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    setActiveGallerySlide(state.activeGalleryIndex + 1);
+  });
+  document.getElementById('stage-zoom-btn')?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    openImageLightbox();
+  });
+  document.getElementById('detail-active-image')?.addEventListener('click', openImageLightbox);
+
+  const stage = document.getElementById('detail-gallery-stage');
+  if (stage && allImages.length > 1) {
+    let touchStartX = 0;
+    stage.addEventListener(
+      'touchstart',
+      (ev) => {
+        touchStartX = ev.changedTouches[0]?.clientX || 0;
+      },
+      { passive: true }
+    );
+    stage.addEventListener(
+      'touchend',
+      (ev) => {
+        const dx = (ev.changedTouches[0]?.clientX || 0) - touchStartX;
+        if (Math.abs(dx) > 42) {
+          setActiveGallerySlide(state.activeGalleryIndex + (dx < 0 ? 1 : -1));
+        }
+      },
+      { passive: true }
+    );
+  }
+
+  updateDetailPrevNextButtons();
+  updateUrlQueryForAccount(acc.code);
   modal.hidden = false;
+  modal.querySelector('.modal-panel')?.scrollTo({ top: 0 });
 }
 
 function renderAdminList() {
@@ -599,7 +770,6 @@ function updateAdminAuthUI() {
   const authDesc = document.getElementById('admin-auth-desc');
   const signinBtn = document.getElementById('google-signin-btn');
 
-  // Check embedded iframe fallback
   const fallbackBanner = document.getElementById('auth-browser-fallback');
   const standaloneLink = document.getElementById('open-standalone-signin-link');
   if (standaloneLink) {
@@ -616,7 +786,7 @@ function updateAdminAuthUI() {
     if (workspace) workspace.hidden = true;
     if (userBadge) userBadge.hidden = true;
     if (signoutBtn) signoutBtn.hidden = true;
-    if (adminBtnLabel) adminBtnLabel.textContent = 'Quản trị Shop';
+    if (adminBtnLabel) adminBtnLabel.textContent = 'Quản trị';
     if (authHeading) authHeading.textContent = 'Đăng nhập Google để quản lý kho Acc';
     if (authDesc) {
       authDesc.textContent =
@@ -635,13 +805,13 @@ function updateAdminAuthUI() {
   if (isAdminUser(user)) {
     if (authPanel) authPanel.hidden = true;
     if (workspace) workspace.hidden = false;
-    if (adminBtnLabel) adminBtnLabel.textContent = 'Quản trị (Chủ Shop)';
+    if (adminBtnLabel) adminBtnLabel.textContent = 'Chủ Shop';
     if (fallbackBanner) fallbackBanner.hidden = true;
     renderAdminList();
   } else {
     if (authPanel) authPanel.hidden = false;
     if (workspace) workspace.hidden = true;
-    if (adminBtnLabel) adminBtnLabel.textContent = 'Tài khoản Khách';
+    if (adminBtnLabel) adminBtnLabel.textContent = 'Tài khoản';
     if (authHeading) authHeading.textContent = 'Tài khoản hiện tại không phải Chủ Shop';
     if (authDesc) {
       authDesc.textContent = `Bạn đang đăng nhập bằng ${user.email}. Chỉ tài khoản Chủ Shop (${state.adminEmail}) mới có quyền chỉnh sửa kho Acc.`;
@@ -701,8 +871,7 @@ function switchAdminTab(tabName) {
   document.querySelectorAll('[data-admin-tab]').forEach((btn) => {
     btn.classList.toggle('is-active', btn.getAttribute('data-admin-tab') === tabName);
   });
-  const panes = ['accounts', 'editor', 'settings'];
-  panes.forEach((p) => {
+  ['accounts', 'editor', 'settings'].forEach((p) => {
     const el = document.getElementById(`admin-pane-${p}`);
     if (el) el.hidden = p !== tabName;
   });
@@ -896,7 +1065,6 @@ async function handleSaveAccount(e) {
   const coverImage = manualUrl || state.editorCover || '/assets/skin-cyber-gold.jpg';
   const galleryImages = state.editorGallery.filter(isValidImageString).slice(0, 3);
 
-  // Strict client-side validation synchronized with firebase-blueprint.json & firestore.rules
   if (!/^[A-Za-z0-9_-]{2,24}$/.test(rawCode)) {
     setAdminAlert('Mã Acc chỉ gồm chữ, số, dấu gạch ngang (2–24 ký tự, ví dụ LQ-8809).');
     return;
@@ -1000,7 +1168,7 @@ async function handleSaveSettings(e) {
     return;
   }
   if (!/^https:\/\/.+/.test(messengerUrl) || messengerUrl.length > 300) {
-    setAdminAlert('Link Messenger phải bắt đầu bằng https:// (ví dụ https://m.me/tenshop).');
+    setAdminAlert('Link Messenger phải bắt đầu bằng https:// (ví dụ https://m.me/khoaccnguyenduc).');
     return;
   }
   if (zaloDisplay.length < 2 || zaloDisplay.length > 60 || messengerDisplay.length < 2 || messengerDisplay.length > 80) {
@@ -1036,7 +1204,7 @@ async function handleSaveSettings(e) {
     }
     state.shopConfig = { ...state.shopConfig, ...mutableFields };
     applyShopBranding();
-    showToast('Đã cập nhật thông tin liên hệ Zalo & Messenger của Shop!');
+    showToast('Đã cập nhật thông tin liên hệ của Shop!');
   } catch (err) {
     setAdminAlert('Không thể cập nhật cài đặt Shop.');
     handleFirestoreError(err, OperationType.WRITE, 'shop_config/main');
@@ -1045,26 +1213,48 @@ async function handleSaveSettings(e) {
   }
 }
 
+function syncFilterUI() {
+  const s = document.getElementById('search-input');
+  const o = document.getElementById('filter-sort');
+  if (s && s.value !== state.filters.search) s.value = state.filters.search;
+  if (o) o.value = state.filters.sort;
+
+  document.querySelectorAll('.status-tab').forEach((t) => {
+    const active = t.getAttribute('data-status') === state.filters.status;
+    t.classList.toggle('is-active', active);
+    t.setAttribute('aria-selected', String(active));
+  });
+
+  document.querySelectorAll('[data-price]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.getAttribute('data-price') === state.filters.price);
+  });
+
+  document.querySelectorAll('[data-rank]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.getAttribute('data-rank') === state.filters.rank);
+  });
+}
+
 function resetFilters() {
   state.filters = {
     status: 'all',
     search: '',
     rank: 'all',
     price: 'all',
-    sort: 'newest',
+    sort: 'smart',
   };
-  const s = document.getElementById('search-input');
-  const r = document.getElementById('filter-rank');
-  const p = document.getElementById('filter-price');
-  const o = document.getElementById('filter-sort');
-  if (s) s.value = '';
-  if (r) r.value = 'all';
-  if (p) p.value = 'all';
-  if (o) o.value = 'newest';
-  document.querySelectorAll('.status-tab').forEach((t) => {
-    t.classList.toggle('is-active', t.getAttribute('data-status') === 'all');
-  });
+  syncFilterUI();
   renderCatalog();
+}
+
+function tryOpenDeepLinkedAccount() {
+  if (deepLinkHandled || !state.accounts.length) return;
+  deepLinkHandled = true;
+  const code = new URL(window.location.href).searchParams.get('acc');
+  if (!code) return;
+  const target = state.accounts.find(
+    (a) => a.code.toLowerCase() === code.trim().replace(/^#/, '').toLowerCase()
+  );
+  if (target) openDetailModal(target.id);
 }
 
 async function loadInitialPublicCatalog() {
@@ -1080,8 +1270,9 @@ async function loadInitialPublicCatalog() {
     }
     if (Array.isArray(payload.accounts)) {
       state.accounts = payload.accounts;
-      renderHeroMetricsAndSpotlight();
+      state.loaded = true;
       renderCatalog();
+      tryOpenDeepLinkedAccount();
     }
     if (errBanner) errBanner.hidden = true;
   } catch (err) {
@@ -1136,8 +1327,9 @@ function attachRealtimeListeners(user) {
           createdAtMs: data.createdAt?.toMillis ? data.createdAt.toMillis() : Date.now(),
         };
       });
-      renderHeroMetricsAndSpotlight();
+      state.loaded = true;
       renderCatalog();
+      tryOpenDeepLinkedAccount();
       if (isAdminUser(state.user)) {
         renderAdminList();
       }
@@ -1172,44 +1364,98 @@ function wireEvents() {
   document.querySelectorAll('.status-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
       state.filters.status = tab.getAttribute('data-status') || 'all';
-      document.querySelectorAll('.status-tab').forEach((t) => t.classList.remove('is-active'));
-      tab.classList.add('is-active');
+      syncFilterUI();
       renderCatalog();
     });
   });
 
-  document.getElementById('search-input')?.addEventListener('input', (e) => {
+  // 1-Tap Price chips
+  document.querySelectorAll('[data-price]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.filters.price = btn.getAttribute('data-price') || 'all';
+      syncFilterUI();
+      renderCatalog();
+    });
+  });
+
+  // 1-Tap Rank chips
+  document.querySelectorAll('[data-rank]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.filters.rank = btn.getAttribute('data-rank') || 'all';
+      syncFilterUI();
+      renderCatalog();
+    });
+  });
+
+  // Search input + quick clear
+  const searchInput = document.getElementById('search-input');
+  searchInput?.addEventListener('input', (e) => {
     state.filters.search = e.target.value;
     renderCatalog();
   });
-  document.getElementById('filter-rank')?.addEventListener('change', (e) => {
-    state.filters.rank = e.target.value;
+
+  document.getElementById('search-clear-btn')?.addEventListener('click', () => {
+    state.filters.search = '';
+    if (searchInput) {
+      searchInput.value = '';
+      searchInput.focus();
+    }
     renderCatalog();
   });
-  document.getElementById('filter-price')?.addEventListener('change', (e) => {
-    state.filters.price = e.target.value;
-    renderCatalog();
-  });
+
   document.getElementById('filter-sort')?.addEventListener('change', (e) => {
     state.filters.sort = e.target.value;
     renderCatalog();
   });
+
   document.getElementById('reset-filters-btn')?.addEventListener('click', resetFilters);
 
-  document.getElementById('quick-guide-btn')?.addEventListener('click', () => {
-    document.getElementById('process-section')?.scrollIntoView({ behavior: 'smooth' });
+  // Back to top visibility & scroll
+  const backToTopBtn = document.getElementById('back-to-top-btn');
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (backToTopBtn) {
+        backToTopBtn.hidden = window.scrollY < 420;
+      }
+    },
+    { passive: true }
+  );
+  backToTopBtn?.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
-  // Delegated clicks for cards, hero spotlight, and detail modal CTAs
+  // Delegated clicks for cards, detail modal, skin quick-filter, and admin rows
   document.addEventListener('click', async (e) => {
-    const detailTrigger = e.target.closest('[data-open-detail]');
-    if (detailTrigger) {
-      openDetailModal(detailTrigger.getAttribute('data-open-detail'));
+    const copyBtn = e.target.closest('[data-copy-code]');
+    if (copyBtn) {
+      e.stopPropagation();
+      const acc = state.accounts.find((a) => a.id === copyBtn.getAttribute('data-copy-code'));
+      if (acc) {
+        await copyTextToClipboard(buildOrderMessage(acc));
+        showToast(`Đã sao chép Mã #${acc.code} kèm thông tin Acc!`);
+      }
+      return;
+    }
+
+    const skinFilterBtn = e.target.closest('[data-filter-skin]');
+    if (skinFilterBtn) {
+      e.stopPropagation();
+      const skin = skinFilterBtn.getAttribute('data-filter-skin') || '';
+      if (skin) {
+        state.filters.search = skin;
+        syncFilterUI();
+        renderCatalog();
+        closeDetailModal();
+        showToast(`Đang lọc các Acc có "${skin}"`);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
       return;
     }
 
     const zaloBtn = e.target.closest('[data-contact-zalo]');
     if (zaloBtn) {
+      e.stopPropagation();
       const acc = state.accounts.find((a) => a.id === zaloBtn.getAttribute('data-contact-zalo'));
       if (acc) await handleContactAction(acc, 'zalo');
       return;
@@ -1217,6 +1463,7 @@ function wireEvents() {
 
     const msgBtn = e.target.closest('[data-contact-messenger]');
     if (msgBtn) {
+      e.stopPropagation();
       const acc = state.accounts.find(
         (a) => a.id === msgBtn.getAttribute('data-contact-messenger')
       );
@@ -1224,13 +1471,9 @@ function wireEvents() {
       return;
     }
 
-    const copyBtn = e.target.closest('[data-copy-code]');
-    if (copyBtn) {
-      const acc = state.accounts.find((a) => a.id === copyBtn.getAttribute('data-copy-code'));
-      if (acc) {
-        await copyTextToClipboard(buildOrderMessage(acc));
-        showToast(`Đã sao chép Mã #${acc.code} kèm thông tin Acc vào bộ nhớ tạm!`);
-      }
+    const detailTrigger = e.target.closest('[data-open-detail]');
+    if (detailTrigger) {
+      openDetailModal(detailTrigger.getAttribute('data-open-detail'));
       return;
     }
 
@@ -1260,6 +1503,50 @@ function wireEvents() {
     }
   });
 
+  // Detail modal topbar controls (Prev/Next account, Share link, Close)
+  document.getElementById('detail-prev-acc-btn')?.addEventListener('click', () => {
+    const list = state.filteredAccounts.length ? state.filteredAccounts : state.accounts;
+    const idx = list.findIndex((a) => a.id === state.activeDetailId);
+    if (idx > 0) openDetailModal(list[idx - 1].id);
+  });
+
+  document.getElementById('detail-next-acc-btn')?.addEventListener('click', () => {
+    const list = state.filteredAccounts.length ? state.filteredAccounts : state.accounts;
+    const idx = list.findIndex((a) => a.id === state.activeDetailId);
+    if (idx >= 0 && idx < list.length - 1) openDetailModal(list[idx + 1].id);
+  });
+
+  document.getElementById('detail-share-btn')?.addEventListener('click', async () => {
+    const acc = state.accounts.find((a) => a.id === state.activeDetailId);
+    if (!acc) return;
+    const shareUrl = new URL(window.location.href);
+    shareUrl.searchParams.set('acc', acc.code);
+    await copyTextToClipboard(shareUrl.toString());
+    showToast(`Đã copy link chia sẻ trực tiếp Acc #${acc.code}!`);
+  });
+
+  const detailModal = document.getElementById('detail-modal');
+  document.getElementById('close-detail-modal-btn')?.addEventListener('click', closeDetailModal);
+  detailModal?.addEventListener('click', (e) => {
+    if (e.target === detailModal) closeDetailModal();
+  });
+
+  // Fullscreen image lightbox controls
+  const lightbox = document.getElementById('image-lightbox');
+  const closeLightbox = () => {
+    if (lightbox) lightbox.hidden = true;
+  };
+  document.getElementById('close-lightbox-btn')?.addEventListener('click', closeLightbox);
+  document.getElementById('lightbox-prev-btn')?.addEventListener('click', () => {
+    setActiveGallerySlide(state.activeGalleryIndex - 1);
+  });
+  document.getElementById('lightbox-next-btn')?.addEventListener('click', () => {
+    setActiveGallerySlide(state.activeGalleryIndex + 1);
+  });
+  lightbox?.addEventListener('click', (e) => {
+    if (e.target === lightbox) closeLightbox();
+  });
+
   // Quick status change inside Admin list
   document.getElementById('admin-accounts-list')?.addEventListener('change', async (e) => {
     const sel = e.target.closest('[data-quick-status]');
@@ -1279,15 +1566,6 @@ function wireEvents() {
     }
   });
 
-  // Detail modal close
-  const detailModal = document.getElementById('detail-modal');
-  document.getElementById('close-detail-modal-btn')?.addEventListener('click', () => {
-    if (detailModal) detailModal.hidden = true;
-  });
-  detailModal?.addEventListener('click', (e) => {
-    if (e.target === detailModal) detailModal.hidden = true;
-  });
-
   // Admin modal open/close
   const adminModal = document.getElementById('admin-modal');
   const openAdmin = () => {
@@ -1303,11 +1581,31 @@ function wireEvents() {
     if (e.target === adminModal) adminModal.hidden = true;
   });
 
-  // Escape key closes open modals
+  // Global keyboard shortcuts (Esc to close, ArrowLeft/Right for gallery, '/' to focus search)
   document.addEventListener('keydown', (e) => {
+    const isTyping = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+
     if (e.key === 'Escape') {
-      if (detailModal && !detailModal.hidden) detailModal.hidden = true;
+      if (lightbox && !lightbox.hidden) closeLightbox();
+      else if (detailModal && !detailModal.hidden) closeDetailModal();
       else if (adminModal && !adminModal.hidden) adminModal.hidden = true;
+      return;
+    }
+
+    if ((detailModal && !detailModal.hidden) || (lightbox && !lightbox.hidden)) {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setActiveGallerySlide(state.activeGalleryIndex - 1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setActiveGallerySlide(state.activeGalleryIndex + 1);
+      }
+      return;
+    }
+
+    if (e.key === '/' && !isTyping && adminModal?.hidden) {
+      e.preventDefault();
+      searchInput?.focus();
     }
   });
 
@@ -1409,6 +1707,7 @@ function wireEvents() {
 }
 
 // Initialize app
+applyShopBranding();
 wireEvents();
 loadInitialPublicCatalog();
 

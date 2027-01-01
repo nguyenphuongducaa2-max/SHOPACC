@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ARENA VAULT VN — Trưng Bày & Giao Dịch Acc Liên Quân Tuyển Chọn</title>
+    <title>Kho Acc Nguyễn Đức — Danh Mục Acc Liên Quân Tuyển Chọn</title>
     <meta
       name="description"
-      content="Kho trưng bày Acc Liên Quân Mobile tuyển chọn: skin bậc SSS, Thứ Nguyên Vệ Thần, Collab hiếm, thông số minh bạch, lọc nhanh theo Rank & giá, tự động copy mã Acc chốt đơn qua Zalo và Messenger."
+      content="Kho Acc Nguyễn Đức: Trưng bày Acc Liên Quân Mobile tuyển chọn, lọc nhanh theo Rank, khoảng giá và tên Skin. Xem ảnh chi tiết, tự động copy mã Acc chốt nhanh qua Zalo và Messenger."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -27,15 +27,19 @@
                 stroke="currentColor"
                 stroke-width="1.8"
               />
-              <path
-                d="M14 7L20 14L14 21L8 14L14 7Z"
-                fill="currentColor"
-              />
+              <path d="M14 7L20 14L14 21L8 14L14 7Z" fill="currentColor" />
             </svg>
           </span>
           <div class="brand-copy">
-            <span class="brand-name" id="header-shop-name">ARENA VAULT VN</span>
-            <span class="brand-sub" id="header-shop-tagline">Kho Acc Liên Quân Tuyển Chọn</span>
+            <div class="brand-title-row">
+              <h1 class="brand-name" id="header-shop-name">Kho Acc Nguyễn Đức</h1>
+              <span class="live-stock-badge" id="header-stock-badge" aria-live="polite">
+                Đang tải...
+              </span>
+            </div>
+            <span class="brand-sub" id="header-shop-tagline">
+              Acc Liên Quân tuyển chọn • Xem nhanh, chốt gọn
+            </span>
           </div>
         </a>
 
@@ -44,14 +48,14 @@
             href="https://zalo.me/0901234567"
             target="_blank"
             rel="noopener noreferrer"
-            class="contact-chip"
+            class="contact-chip contact-chip--zalo"
             id="header-zalo-link"
           >
             <span class="chip-dot chip-dot--jade" aria-hidden="true"></span>
-            <span>Zalo: <strong id="header-zalo-label">0901.234.567</strong></span>
+            <span>Zalo <strong id="header-zalo-label">0901.234.567</strong></span>
           </a>
           <a
-            href="https://m.me/arenavaultvn"
+            href="https://m.me/khoaccnguyenduc"
             target="_blank"
             rel="noopener noreferrer"
             class="contact-chip hide-sm"
@@ -59,7 +63,12 @@
           >
             <span>Messenger</span>
           </a>
-          <button type="button" class="btn btn-outline-gold" id="open-admin-btn">
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm admin-trigger-btn"
+            id="open-admin-btn"
+            title="Quản trị Kho Acc"
+          >
             <svg class="icon-sm" viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path
                 d="M10 2.5L16.5 5.2V9.8C16.5 13.9 13.7 17.3 10 18.3C6.3 17.3 3.5 13.9 3.5 9.8V5.2L10 2.5Z"
@@ -74,200 +83,153 @@
                 stroke-linejoin="round"
               />
             </svg>
-            <span id="admin-btn-label">Quản trị Shop</span>
+            <span id="admin-btn-label" class="hide-xs">Quản trị</span>
           </button>
         </nav>
       </div>
     </header>
 
     <main>
-      <!-- Hero Spotlight -->
-      <section class="hero-section" aria-labelledby="hero-heading">
-        <div class="container hero-grid">
-          <div class="hero-copy">
-            <p class="eyebrow-text">BỘ SƯU TẬP ACC LIÊN QUÂN MINH BẠCH</p>
-            <h1 id="hero-heading">
-              Chọn Đúng Acc Chất, Chốt Mã Nhanh Trong Một Chạm
-            </h1>
-            <p class="hero-description" id="hero-warranty-text">
-              Trưng bày chi tiết thông số Rank, số Tướng, tổng Trang phục SSS / Thứ Nguyên và tình trạng liên kết. Bấm liên hệ tự động sao chép sẵn Mã Acc để gửi qua Zalo hoặc Messenger.
-            </p>
-
-            <div class="hero-metrics" id="hero-metrics" aria-label="Thống kê kho acc">
-              <div class="metric-item">
-                <span class="metric-value" id="stat-available-count">0</span>
-                <span class="metric-label">Acc sẵn sàng</span>
-              </div>
-              <div class="metric-divider" aria-hidden="true"></div>
-              <div class="metric-item">
-                <span class="metric-value" id="stat-total-skins">0+</span>
-                <span class="metric-label">Skin hiếm trưng bày</span>
-              </div>
-              <div class="metric-divider" aria-hidden="true"></div>
-              <div class="metric-item">
-                <span class="metric-value" id="stat-min-price">0đ</span>
-                <span class="metric-label">Giá khởi điểm</span>
-              </div>
-            </div>
-
-            <div class="hero-cta-row">
-              <a href="#catalog-section" class="btn btn-gold" id="scroll-catalog-btn">
-                Xem Danh Mục Acc
-              </a>
-              <button type="button" class="btn btn-ghost" id="quick-guide-btn">
-                Quy trình mua & bàn giao
-              </button>
-            </div>
-          </div>
-
-          <div class="hero-spotlight" id="hero-spotlight-container" aria-label="Acc tâm điểm">
-            <!-- Populated dynamically with the top featured available account -->
-          </div>
-        </div>
-      </section>
-
-      <!-- Filter & Catalog Section -->
-      <section class="catalog-section" id="catalog-section" aria-labelledby="catalog-heading">
+      <!-- Catalog First: Visitors immediately browse and filter accounts -->
+      <section class="catalog-section" id="catalog-section" aria-label="Danh mục tài khoản Liên Quân">
         <div class="container">
-          <div class="section-head">
-            <div>
-              <h2 id="catalog-heading">Danh Mục Tài Khoản</h2>
-              <p class="section-subtitle" id="catalog-result-summary">
-                Đang tải dữ liệu kho tài khoản...
-              </p>
+          <!-- Compact Control & Quick-Filter Dock -->
+          <div class="control-dock" id="control-dock" role="search" aria-label="Tìm kiếm và lọc tài khoản">
+            <div class="dock-primary-row">
+              <div class="search-box">
+                <label for="search-input" class="sr-only">Tìm theo Mã Acc, Rank hoặc tên Skin</label>
+                <svg class="search-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.6" />
+                  <path
+                    d="M13.6 13.6L17.2 17.2"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                  />
+                </svg>
+                <input
+                  type="search"
+                  id="search-input"
+                  placeholder="Tìm mã #LQ-8801, Nakroth, Tulen, Raz Muay Thái..."
+                  autocomplete="off"
+                />
+                <button
+                  type="button"
+                  class="search-clear-btn"
+                  id="search-clear-btn"
+                  aria-label="Xoá từ khoá tìm kiếm"
+                  hidden
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div class="status-tabs" role="tablist" aria-label="Lọc trạng thái">
+                <button
+                  type="button"
+                  class="status-tab is-active"
+                  data-status="all"
+                  id="tab-status-all"
+                  role="tab"
+                  aria-selected="true"
+                >
+                  Tất cả <span class="tab-count" id="count-all">0</span>
+                </button>
+                <button
+                  type="button"
+                  class="status-tab"
+                  data-status="available"
+                  id="tab-status-available"
+                  role="tab"
+                  aria-selected="false"
+                >
+                  Còn hàng <span class="tab-count" id="count-available">0</span>
+                </button>
+                <button
+                  type="button"
+                  class="status-tab"
+                  data-status="reserved"
+                  id="tab-status-reserved"
+                  role="tab"
+                  aria-selected="false"
+                >
+                  Đang giữ <span class="tab-count" id="count-reserved">0</span>
+                </button>
+                <button
+                  type="button"
+                  class="status-tab"
+                  data-status="sold"
+                  id="tab-status-sold"
+                  role="tab"
+                  aria-selected="false"
+                >
+                  Đã bán <span class="tab-count" id="count-sold">0</span>
+                </button>
+              </div>
+
+              <div class="sort-control">
+                <label for="filter-sort" class="sr-only">Sắp xếp danh sách</label>
+                <select id="filter-sort" aria-label="Sắp xếp danh sách">
+                  <option value="smart">Ưu tiên còn hàng & VIP</option>
+                  <option value="newest">Mới đăng nhất</option>
+                  <option value="price-asc">Giá: Thấp → Cao</option>
+                  <option value="price-desc">Giá: Cao → Thấp</option>
+                  <option value="skins-desc">Nhiều Skin nhất</option>
+                </select>
+              </div>
             </div>
-            <div class="status-tabs" role="tablist" aria-label="Lọc trạng thái Acc">
-              <button
-                type="button"
-                class="status-tab is-active"
-                data-status="all"
-                id="tab-status-all"
-              >
-                Tất cả
-              </button>
-              <button
-                type="button"
-                class="status-tab"
-                data-status="available"
-                id="tab-status-available"
-              >
-                Còn hàng
-              </button>
-              <button
-                type="button"
-                class="status-tab"
-                data-status="reserved"
-                id="tab-status-reserved"
-              >
-                Đang giữ
-              </button>
-              <button
-                type="button"
-                class="status-tab"
-                data-status="sold"
-                id="tab-status-sold"
-              >
-                Đã bán
+
+            <!-- 1-Tap Quick Chips Row (Horizontally scrollable on mobile) -->
+            <div class="quick-chips-bar" aria-label="Bộ lọc nhanh một chạm">
+              <div class="chip-group" role="group" aria-label="Khoảng giá">
+                <span class="chip-group-label">Giá</span>
+                <button type="button" class="filter-chip is-active" data-price="all">Mọi giá</button>
+                <button type="button" class="filter-chip" data-price="under500">&lt; 500K</button>
+                <button type="button" class="filter-chip" data-price="500to1500">500K – 1.5Tr</button>
+                <button type="button" class="filter-chip" data-price="over1500">&gt; 1.5Tr</button>
+              </div>
+
+              <span class="chip-separator" aria-hidden="true"></span>
+
+              <div class="chip-group" role="group" aria-label="Bậc Rank">
+                <span class="chip-group-label">Rank</span>
+                <button type="button" class="filter-chip is-active" data-rank="all">Tất cả</button>
+                <button type="button" class="filter-chip" data-rank="Thách Đấu">Thách Đấu</button>
+                <button type="button" class="filter-chip" data-rank="Chiến Tướng">Chiến Tướng</button>
+                <button type="button" class="filter-chip" data-rank="Cao Thủ">Cao Thủ</button>
+                <button type="button" class="filter-chip" data-rank="Tinh Anh">Tinh Anh</button>
+                <button type="button" class="filter-chip" data-rank="Kim Cương">Kim Cương</button>
+                <button type="button" class="filter-chip" data-rank="Vàng">Bạch Kim ↓</button>
+              </div>
+
+              <button type="button" class="chip-reset-btn" id="reset-filters-btn" hidden>
+                Xoá lọc ✕
               </button>
             </div>
           </div>
 
-          <!-- Filter Toolbar -->
-          <div class="filter-bar" role="search" aria-label="Bộ lọc tìm kiếm Acc Liên Quân">
-            <div class="filter-field filter-field--search">
-              <label for="search-input" class="sr-only">Tìm theo Mã Acc hoặc tên Skin</label>
-              <svg class="search-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.6" />
-                <path
-                  d="M13.6 13.6L17.2 17.2"
-                  stroke="currentColor"
-                  stroke-width="1.6"
-                  stroke-linecap="round"
-                />
-              </svg>
-              <input
-                type="search"
-                id="search-input"
-                placeholder="Tìm mã #LQ-8801, Nakroth Thứ Nguyên, Tulen Thần Sứ..."
-                autocomplete="off"
-              />
-            </div>
-
-            <div class="filter-field">
-              <label for="filter-rank">Bậc Rank</label>
-              <select id="filter-rank">
-                <option value="all">Tất cả Rank</option>
-                <option value="Thách Đấu">Thách Đấu</option>
-                <option value="Chiến Tướng">Chiến Tướng</option>
-                <option value="Cao Thủ">Cao Thủ</option>
-                <option value="Tinh Anh">Tinh Anh</option>
-                <option value="Kim Cương">Kim Cương</option>
-                <option value="Bạch Kim">Bạch Kim</option>
-                <option value="Vàng">Vàng / Bạc / Đồng</option>
-              </select>
-            </div>
-
-            <div class="filter-field">
-              <label for="filter-price">Khoảng Giá</label>
-              <select id="filter-price">
-                <option value="all">Mọi mức giá</option>
-                <option value="under500">Dưới 500.000đ</option>
-                <option value="500to1500">500.000đ – 1.500.000đ</option>
-                <option value="over1500">Trên 1.500.000đ</option>
-              </select>
-            </div>
-
-            <div class="filter-field">
-              <label for="filter-sort">Sắp xếp</label>
-              <select id="filter-sort">
-                <option value="newest">Mới đăng nhất</option>
-                <option value="price-asc">Giá: Thấp đến Cao</option>
-                <option value="price-desc">Giá: Cao đến Thấp</option>
-                <option value="skins-desc">Nhiều Skin nhất</option>
-              </select>
-            </div>
-
-            <button type="button" class="btn btn-reset" id="reset-filters-btn" hidden>
-              Xoá lọc
-            </button>
+          <!-- Compact Results Info Row -->
+          <div class="results-meta-bar">
+            <p class="results-summary" id="catalog-result-summary">
+              Đang tải danh sách tài khoản...
+            </p>
+            <p class="results-hint hide-sm">
+              Bấm vào thẻ để xem ảnh chi tiết • Bấm mã <code>#LQ</code> để copy nhanh
+            </p>
           </div>
 
           <!-- Error Alert Banner -->
           <div class="alert-banner" id="catalog-error-banner" role="alert" hidden></div>
 
-          <!-- Account Grid -->
-          <div class="account-grid" id="account-grid" aria-live="polite"></div>
-        </div>
-      </section>
-
-      <!-- Handover Process Section -->
-      <section class="process-section" id="process-section" aria-labelledby="process-heading">
-        <div class="container">
-          <div class="process-header">
-            <h2 id="process-heading">3 Bước Chốt Acc Minh Bạch & Nhanh Gọn</h2>
-          </div>
-          <div class="process-steps">
-            <article class="process-step">
-              <span class="step-index">01</span>
-              <h3>Chọn Acc & Xem Tủ Đồ</h3>
-              <p>
-                Lọc theo bậc Rank, số lượng Trang phục hoặc gõ tên Skin SSS yêu thích để kiểm tra chi tiết thông số, ảnh chụp và tình trạng liên kết.
-              </p>
-            </article>
-            <article class="process-step">
-              <span class="step-index">02</span>
-              <h3>Bấm Zalo / Messenger Tự Copy Mã</h3>
-              <p>
-                Hệ thống tự động sao chép Mã Acc kèm giá bán vào bộ nhớ tạm. Bạn chỉ cần nhấn Dán (Paste) vào khung chat của chủ shop.
-              </p>
-            </article>
-            <article class="process-step">
-              <span class="step-index">03</span>
-              <h3>Kiểm Tra & Bàn Giao Trắng Thông Tin</h3>
-              <p>
-                Chủ shop xác nhận tình trạng còn hàng, hỗ trợ thay đổi mật khẩu và bàn giao tài khoản an toàn trong vài phút.
-              </p>
-            </article>
+          <!-- Account Showcase Grid -->
+          <div class="account-grid" id="account-grid" aria-live="polite">
+            <!-- Initial lightweight skeleton placeholders replaced immediately after load -->
+            <div class="skeleton-card" aria-hidden="true"></div>
+            <div class="skeleton-card" aria-hidden="true"></div>
+            <div class="skeleton-card" aria-hidden="true"></div>
+            <div class="skeleton-card" aria-hidden="true"></div>
+            <div class="skeleton-card" aria-hidden="true"></div>
+            <div class="skeleton-card" aria-hidden="true"></div>
           </div>
         </div>
       </section>
@@ -275,11 +237,12 @@
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <div>
-          <p class="footer-brand" id="footer-shop-name">ARENA VAULT VN</p>
-          <p class="footer-note" id="footer-warranty-note">
-            Chuyên trưng bày và giao dịch tài khoản Liên Quân Mobile uy tín.
-          </p>
+        <div class="footer-brand-wrap">
+          <span class="footer-brand" id="footer-shop-name">Kho Acc Nguyễn Đức</span>
+          <span class="footer-sep" aria-hidden="true">•</span>
+          <span class="footer-note" id="footer-warranty-note">
+            Đúng ảnh thực tế 100%, hỗ trợ đổi mật khẩu và bàn giao trắng thông tin ngay sau khi chốt mã Acc.
+          </span>
         </div>
         <div class="footer-links">
           <a
@@ -288,24 +251,35 @@
             rel="noopener noreferrer"
             id="footer-zalo-link"
           >
-            Liên hệ Zalo
+            Zalo
           </a>
           <a
-            href="https://m.me/arenavaultvn"
+            href="https://m.me/khoaccnguyenduc"
             target="_blank"
             rel="noopener noreferrer"
             id="footer-messenger-link"
           >
-            Nhắn Facebook Messenger
+            Messenger
           </a>
           <button type="button" class="link-button" id="footer-admin-btn">
-            Đăng nhập Chủ Shop
+            Chủ Shop
           </button>
         </div>
       </div>
     </footer>
 
-    <!-- Account Detail Modal -->
+    <!-- Floating Back-to-Top Button -->
+    <button
+      type="button"
+      class="back-to-top-btn"
+      id="back-to-top-btn"
+      aria-label="Lên đầu trang"
+      hidden
+    >
+      ↑
+    </button>
+
+    <!-- Account Detail Modal (with Gallery Navigation, Swipe, Zoom & Prev/Next Account) -->
     <div
       class="modal-backdrop"
       id="detail-modal"
@@ -315,19 +289,88 @@
       hidden
     >
       <div class="modal-panel modal-panel--detail">
-        <button
-          type="button"
-          class="modal-close-btn"
-          id="close-detail-modal-btn"
-          aria-label="Đóng chi tiết tài khoản"
-        >
-          ✕
-        </button>
-        <div id="detail-modal-body"></div>
+        <div class="detail-topbar">
+          <div class="detail-nav-controls">
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              id="detail-prev-acc-btn"
+              title="Xem Acc trước đó"
+            >
+              ‹ Acc trước
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              id="detail-next-acc-btn"
+              title="Xem Acc tiếp theo"
+            >
+              Acc sau ›
+            </button>
+          </div>
+          <div class="detail-topbar-right">
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              id="detail-share-btn"
+              title="Sao chép đường dẫn trực tiếp của Acc này"
+            >
+              Chia sẻ link
+            </button>
+            <button
+              type="button"
+              class="modal-close-btn modal-close-btn--inline"
+              id="close-detail-modal-btn"
+              aria-label="Đóng chi tiết tài khoản"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+        <div class="detail-body-wrap" id="detail-modal-body"></div>
       </div>
     </div>
 
-    <!-- Admin Workspace Drawer / Modal -->
+    <!-- Fullscreen Image Zoom Lightbox -->
+    <div
+      class="lightbox-backdrop"
+      id="image-lightbox"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Xem phóng to ảnh tài khoản"
+      hidden
+    >
+      <button
+        type="button"
+        class="lightbox-close-btn"
+        id="close-lightbox-btn"
+        aria-label="Đóng phóng to"
+      >
+        ✕
+      </button>
+      <button
+        type="button"
+        class="lightbox-arrow lightbox-arrow--prev"
+        id="lightbox-prev-btn"
+        aria-label="Ảnh trước"
+      >
+        ‹
+      </button>
+      <figure class="lightbox-figure">
+        <img id="lightbox-img" src="" alt="Ảnh phóng to tài khoản" />
+        <figcaption id="lightbox-caption"></figcaption>
+      </figure>
+      <button
+        type="button"
+        class="lightbox-arrow lightbox-arrow--next"
+        id="lightbox-next-btn"
+        aria-label="Ảnh sau"
+      >
+        ›
+      </button>
+    </div>
+
+    <!-- Admin Workspace Modal -->
     <div
       class="modal-backdrop"
       id="admin-modal"
@@ -399,7 +442,7 @@
                 data-admin-tab="accounts"
                 id="admin-tab-accounts"
               >
-                Quản lý Danh sách Acc
+                Danh sách Acc
               </button>
               <button
                 type="button"
@@ -415,7 +458,7 @@
                 data-admin-tab="settings"
                 id="admin-tab-settings"
               >
-                Cài đặt Liên hệ Zalo / FB
+                Cài đặt Zalo / FB
               </button>
             </div>
 
@@ -673,7 +716,7 @@
                   <div class="form-group form-group--full">
                     <label class="checkbox-label">
                       <input type="checkbox" id="acc-featured" />
-                      <span>Đánh dấu là Acc Tâm Điểm (VIP) đưa lên đầu trang</span>
+                      <span>Đánh dấu là Acc VIP ưu tiên lên đầu danh sách</span>
                     </label>
                   </div>
                 </div>
@@ -727,7 +770,7 @@
                       id="cfg-messenger-url"
                       required
                       maxlength="300"
-                      placeholder="https://m.me/tenfacebook"
+                      placeholder="https://m.me/khoaccnguyenduc"
                     />
                   </div>
                   <div class="form-group">
@@ -737,11 +780,11 @@
                       id="cfg-messenger-display"
                       required
                       maxlength="80"
-                      placeholder="fb.com/tenfacebook"
+                      placeholder="m.me/khoaccnguyenduc"
                     />
                   </div>
                   <div class="form-group form-group--full">
-                    <label for="cfg-warranty">Thông điệp cam kết / Bảo hành trên trang chủ</label>
+                    <label for="cfg-warranty">Cam kết bàn giao hiển thị cuối trang</label>
                     <textarea id="cfg-warranty" rows="3" maxlength="600"></textarea>
                   </div>
                 </div>
