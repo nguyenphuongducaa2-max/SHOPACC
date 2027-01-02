@@ -233,7 +233,7 @@
 
           <div class="footer-contact-actions">
             <a
-              href="https://zalo.me/0374173848"
+              href="https://zaloapp.com/qr/p/e9amhnf6o206"
               target="_blank"
               rel="noopener noreferrer"
               class="btn btn-zalo footer-contact-btn"
@@ -479,6 +479,56 @@
 
             <!-- Tab 1: Accounts Table / Quick Status -->
             <div class="admin-pane" id="admin-pane-accounts">
+              <div class="admin-ledger-card" id="admin-ledger-card">
+                <div class="admin-ledger-head">
+                  <div>
+                    <p class="admin-ledger-title">📊 Lãi / Lỗ &amp; Hàng tồn (Giai đoạn 4 — bí mật)</p>
+                    <p class="admin-ledger-sub">Giá gốc &amp; lãi ròng chỉ Admin thấy, không lộ trên web khách</p>
+                  </div>
+                  <button type="button" class="btn btn-ghost btn-sm" id="refresh-ledger-btn">
+                    Làm mới
+                  </button>
+                </div>
+                <div class="admin-ledger-grid" id="admin-ledger-grid">
+                  <div class="ledger-stat">
+                    <span class="ledger-label">Hôm nay</span>
+                    <strong class="ledger-val" id="ledger-today-profit">0đ</strong>
+                    <small class="ledger-meta" id="ledger-today-meta">0 acc • Thu 0đ</small>
+                  </div>
+                  <div class="ledger-stat">
+                    <span class="ledger-label">7 ngày</span>
+                    <strong class="ledger-val" id="ledger-week-profit">0đ</strong>
+                    <small class="ledger-meta" id="ledger-week-meta">0 acc • Thu 0đ</small>
+                  </div>
+                  <div class="ledger-stat">
+                    <span class="ledger-label">30 ngày</span>
+                    <strong class="ledger-val" id="ledger-month-profit">0đ</strong>
+                    <small class="ledger-meta" id="ledger-month-meta">0 acc • Thu 0đ</small>
+                  </div>
+                  <div class="ledger-stat">
+                    <span class="ledger-label">Tồn &gt; 3 ngày</span>
+                    <strong class="ledger-val ledger-stale" id="ledger-stale-count">0</strong>
+                    <small class="ledger-meta" id="ledger-avail-meta">0 còn hàng</small>
+                  </div>
+                </div>
+                <div class="admin-ledger-form" id="admin-ledger-form">
+                  <select id="ledger-acc-select" class="ledger-select" aria-label="Chọn mã acc">
+                    <option value="">Chọn mã acc để nhập/sửa giá gốc…</option>
+                  </select>
+                  <input
+                    type="number"
+                    id="ledger-cost-input"
+                    class="ledger-input"
+                    placeholder="Giá gốc (VD: 1800000)"
+                    min="0"
+                    step="10000"
+                  />
+                  <button type="button" class="btn btn-gold btn-sm" id="save-ledger-cost-btn">
+                    Lưu giá gốc
+                  </button>
+                </div>
+                <p class="admin-ledger-msg" id="admin-ledger-msg" hidden></p>
+              </div>
               <div class="admin-toolbar">
                 <p class="admin-count-text" id="admin-total-summary">0 tài khoản trong kho</p>
                 <div class="admin-toolbar-btns">
@@ -843,6 +893,9 @@
                   <div class="share-channel-head">
                     <h4>Mẫu đăng Nhóm Zalo</h4>
                     <div class="share-channel-btns">
+                      <button type="button" class="btn btn-outline-gold btn-sm" id="enqueue-zalo-post-btn">
+                        Đẩy tự động Nhóm Zalo
+                      </button>
                       <button type="button" class="btn btn-zalo btn-sm" id="copy-zalo-post-btn">
                         Copy bài Zalo
                       </button>
@@ -965,6 +1018,150 @@
                   </button>
                 </div>
                 <p class="upload-meta-hint" id="cfg-gemini-status"></p>
+              </div>
+
+              <div class="ai-key-settings-card telegram-bot-card" id="telegram-bot-settings-card">
+                <div class="ai-key-settings-head">
+                  <div>
+                    <h4>Telegram Bot đăng Acc 1 chạm (Giai đoạn 2)</h4>
+                    <p>
+                      Gửi ảnh Acc + giá nguồn vào Bot Telegram riêng → chạm 1 nút chọn lãi (+15%/+18%/+20%) để tự đăng lên Web kèm ảnh HD và nhận sẵn bài mẫu Facebook cá nhân &amp; Nhóm Zalo.
+                    </p>
+                  </div>
+                  <span class="ai-key-pill" id="tg-bot-status-pill">Đang tải...</span>
+                </div>
+
+                <div class="form-grid tg-bot-grid">
+                  <div class="form-group">
+                    <label for="tg-bot-token">Telegram Bot Token (lấy từ @BotFather)</label>
+                    <input
+                      type="text"
+                      id="tg-bot-token"
+                      placeholder="123456789:AAH... (dán Token từ BotFather)"
+                      autocomplete="off"
+                      spellcheck="false"
+                    />
+                  </div>
+                  <div class="form-group">
+                    <label for="tg-round-step">Làm tròn giá bán mặc định</label>
+                    <select id="tg-round-step">
+                      <option value="10000" selected>Làm tròn 10.000đ (VD: 950K, 4tr2)</option>
+                      <option value="50000">Làm tròn 50.000đ (VD: 950K, 1tr)</option>
+                      <option value="1000">Làm tròn 1.000đ</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="upload-row">
+                  <button type="button" class="btn btn-gold btn-sm" id="tg-save-bot-btn">
+                    Kích hoạt Bot &amp; Đồng bộ Key AI
+                  </button>
+                  <a
+                    href="https://t.me/BotFather"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="btn btn-ghost btn-sm"
+                  >
+                    Mở @BotFather ↗
+                  </a>
+                  <a
+                    href="#"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="btn btn-outline-gold btn-sm"
+                    id="tg-open-bot-link"
+                    hidden
+                  >
+                    Mở Bot của bạn ↗
+                  </a>
+                  <button type="button" class="btn btn-ghost btn-sm" id="tg-unpair-btn" hidden>
+                    Đổi tài khoản Telegram
+                  </button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="tg-disconnect-btn" hidden>
+                    Ngắt kết nối Bot
+                  </button>
+                </div>
+
+                <div class="tg-pair-box" id="tg-pair-box" hidden>
+                  <div class="tg-pair-copy-row">
+                    <div>
+                      <p class="tg-pair-label">Bước cuối — Ghép nối độc quyền với Telegram của bạn:</p>
+                      <code class="tg-pair-cmd" id="tg-pair-cmd">/link ------</code>
+                    </div>
+                    <button type="button" class="btn btn-outline-gold btn-sm" id="tg-copy-link-cmd-btn">
+                      Copy lệnh /link
+                    </button>
+                  </div>
+                  <p class="upload-meta-hint">
+                    Mở Bot vừa tạo trên Telegram → bấm <strong>Start</strong> → dán lệnh trên và gửi. Sau khi ghép xong, chỉ duy nhất tài khoản Telegram của bạn mới điều khiển được Bot.
+                  </p>
+                </div>
+
+                <p class="upload-meta-hint" id="tg-bot-meta-hint"></p>
+              </div>
+
+              <div class="ai-key-settings-card zalo-agent-card" id="zalo-agent-settings-card">
+                <div class="ai-key-settings-head">
+                  <div>
+                    <h4>Zalo Agent 24/7 trên Laptop (Giai đoạn 3)</h4>
+                    <p>
+                      Dùng <strong>nick Zalo phụ</strong> trên Laptop bật 24/7 để tự động canh Nhóm Zalo nguồn tổng → bắn ảnh &amp; giá về Telegram cho bạn duyệt 1 chạm → tự đăng lên Web + tự đăng kèm ảnh HD vào Nhóm Zalo của bạn.
+                    </p>
+                  </div>
+                  <span class="ai-key-pill" id="za-status-pill">Đang tải...</span>
+                </div>
+
+                <div class="form-grid tg-bot-grid">
+                  <div class="form-group">
+                    <label for="za-source-groups">Tên Nhóm Zalo nguồn tổng cần canh (nhiều nhóm cách nhau dấu phẩy)</label>
+                    <input
+                      type="text"
+                      id="za-source-groups"
+                      placeholder="VD: Nguồn Acc Liên Quân, Kho Sỉ LQ"
+                      autocomplete="off"
+                    />
+                  </div>
+                  <div class="form-group">
+                    <label for="za-target-group">Tên Nhóm Zalo của bạn để tự đăng bài</label>
+                    <input
+                      type="text"
+                      id="za-target-group"
+                      placeholder="VD: Kho Acc Nguyễn Đức"
+                      autocomplete="off"
+                    />
+                  </div>
+                  <div class="form-group">
+                    <label for="za-delay-preset">Giãn cách chống spam khi đăng Nhóm Zalo</label>
+                    <select id="za-delay-preset">
+                      <option value="75-165" selected>Ngẫu nhiên 1 – 3 phút / bài (Khuyên dùng)</option>
+                      <option value="120-240">Ngẫu nhiên 2 – 4 phút / bài (An toàn cao)</option>
+                      <option value="45-90">Ngẫu nhiên 45 – 90 giây / bài (Nhanh)</option>
+                    </select>
+                  </div>
+                  <div class="form-group za-checkbox-wrap">
+                    <label class="checkbox-label">
+                      <input type="checkbox" id="za-auto-post" checked />
+                      <span>Tự động đăng vào Nhóm Zalo ngay khi bấm Duyệt trên Telegram</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="upload-row">
+                  <button type="button" class="btn btn-gold btn-sm" id="za-save-config-btn">
+                    Lưu Cấu Hình Nhóm
+                  </button>
+                  <button type="button" class="btn btn-outline-gold btn-sm" id="za-download-zip-btn">
+                    ⬇️ Tải Bộ Cài Cho Laptop (.zip)
+                  </button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="za-test-capture-btn">
+                    🧪 Quét thử 1 bài nguồn
+                  </button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="za-clear-queue-btn" hidden>
+                    Xoá hàng đợi (0)
+                  </button>
+                </div>
+
+                <p class="upload-meta-hint" id="za-meta-hint"></p>
               </div>
             </div>
           </div>

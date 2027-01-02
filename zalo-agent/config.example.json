@@ -1,0 +1,6 @@
+{
+  "serverUrl": "https://nguyenduc-lienquan.cloud.run",
+  "workerSecret": "PASTE_WORKER_SECRET_FROM_WEB_ADMIN",
+  "pollIntervalMs": 8000,
+  "groupSettleMs": 12000
+}

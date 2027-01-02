@@ -1,12 +1,12 @@
 ---
-summary: Project rules for SHOPACC (auto git push, safe .gcloudignore, Cloud Run & Firestore conventions)
+summary: Project rules for SHOPACC (manual git push on request, safe .gcloudignore, Cloud Run & Firestore conventions)
 ---
 
 # Quy tắc dự án SHOPACC
 
-## 1. Luôn cập nhật lên Git sau mỗi thay đổi
-- Sau khi hoàn tất một thay đổi mã nguồn, cấu hình hoặc tài liệu và kiểm tra xong (`npm run build` / `node --check server.js` khi có sửa code), tự động commit và đẩy lên nhánh `main` của `https://github.com/nguyenphuongducaa2-max/SHOPACC.git`.
-- Chỉ stage các file thuộc dự án; tuyệt đối không commit `node_modules/`, `.env*`, hoặc các file/thư mục hệ thống của máy ảo (`/.android/`, `/.config/`, `/.gemini/`, `/.gradle/`, `/.npm/`, `/.gitconfig`, v.v.).
+## 1. Git & GitHub (chỉ đẩy khi người dùng yêu cầu)
+- **Không tự động commit hoặc `git push` lên GitHub** sau mỗi thay đổi trong quá trình đang xây dựng. Chỉ commit và đẩy lên nhánh `main` của `https://github.com/nguyenphuongducaa2-max/SHOPACC.git` khi người dùng yêu cầu (ví dụ khi chốt bản final).
+- Khi đẩy lên GitHub, chỉ stage các file thuộc dự án; tuyệt đối không commit `node_modules/`, `.env*`, hoặc các file/thư mục hệ thống của máy ảo (`/.android/`, `/.config/`, `/.gemini/`, `/.gradle/`, `/.npm/`, `/.gitconfig`, v.v.).
 - Nếu `git push` báo lỗi HTTP 403, kiểm tra xem cuộc trò chuyện đã ở trong Project `SHOPACC` và repo `nguyenphuongducaa2-max/SHOPACC` đã được đính kèm (`github/repo`) chưa.
 
 ## 2. Đóng gói Cloud Run (`--no-build`)

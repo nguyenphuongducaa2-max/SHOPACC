@@ -2198,6 +2198,68 @@ a {
   font-size: 0.85rem;
 }
 
+.telegram-bot-card {
+  border-color: hsla(208, 86%, 49%, 0.32);
+  background: linear-gradient(155deg, hsla(208, 86%, 49%, 0.08), var(--bg-surface));
+}
+
+.zalo-agent-card {
+  border-color: hsla(156, 66%, 48%, 0.32);
+  background: linear-gradient(155deg, hsla(156, 66%, 48%, 0.08), var(--bg-surface));
+}
+
+.za-checkbox-wrap {
+  justify-content: flex-end;
+  padding-bottom: 0.35rem;
+}
+
+.share-channel-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.tg-bot-grid {
+  margin-top: 0.15rem;
+}
+
+.tg-pair-box {
+  padding: 0.8rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  border: 1px dashed hsla(41, 86%, 56%, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.tg-pair-copy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+}
+
+.tg-pair-label {
+  margin: 0 0 0.2rem;
+  font-size: 0.77rem;
+  color: var(--text-secondary);
+}
+
+.tg-pair-cmd {
+  display: inline-block;
+  padding: 0.24rem 0.58rem;
+  border-radius: 6px;
+  background: var(--gold-soft);
+  color: var(--gold-300);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
 /* Toast Notifications */
 .toast-container {
   position: fixed;
@@ -2472,5 +2534,124 @@ a {
     flex-direction: column;
     align-items: flex-start;
     gap: 0.45rem;
+  }
+}
+
+/* Phase 4: Admin-Only Profit / Loss & Stale Inventory Card */
+.admin-ledger-card {
+  margin-bottom: 1rem;
+  padding: 0.9rem;
+  border-radius: var(--radius-md);
+  background: linear-gradient(155deg, hsla(156, 66%, 48%, 0.08), var(--bg-surface));
+  border: 1px solid hsla(156, 66%, 48%, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 0.72rem;
+}
+
+.admin-ledger-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.admin-ledger-title {
+  margin: 0 0 0.14rem;
+  font-family: var(--font-display);
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: hsl(156, 74%, 64%);
+}
+
+.admin-ledger-sub {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.admin-ledger-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.ledger-stat {
+  padding: 0.58rem 0.65rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+  min-width: 0;
+}
+
+.ledger-label {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.ledger-val {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: hsl(156, 74%, 64%);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ledger-val.ledger-stale {
+  color: var(--gold-400);
+}
+
+.ledger-meta {
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-ledger-form {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.ledger-select,
+.ledger-input {
+  padding: 0.45rem 0.65rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  min-width: 0;
+}
+
+.ledger-select {
+  flex: 1 1 170px;
+}
+
+.ledger-input {
+  flex: 1 1 140px;
+}
+
+.admin-ledger-msg {
+  margin: 0;
+  font-size: 0.76rem;
+  color: hsl(156, 74%, 64%);
+}
+
+@media (max-width: 640px) {
+  .admin-ledger-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-ledger-form .btn {
+    width: 100%;
   }
 }

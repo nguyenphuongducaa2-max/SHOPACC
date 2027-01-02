@@ -167,16 +167,19 @@ function normalizeZaloUrl(rawUrl, fallbackPhone = '0374173848') {
   return trimmed;
 }
 
+const DEFAULT_ZALO_QR_CODE = 'e9amhnf6o206';
+const DEFAULT_ZALO_PHONE = '0374173848';
+
 function extractZaloQrCode(url) {
   const m = String(url || '').match(/\/qr\/p\/([A-Za-z0-9_-]+)/i);
   return m ? m[1] : '';
 }
 
-function extractZaloPhone(url, fallbackDisplay = '0374173848') {
+function extractZaloPhone(url, fallbackDisplay = DEFAULT_ZALO_PHONE) {
   const m = String(url || '').match(/zalo\.me\/([0-9]{8,15})/i);
   if (m) return m[1];
-  const digits = String(fallbackDisplay || '0374173848').replace(/[^0-9]/g, '');
-  return digits.length >= 8 ? digits : '0374173848';
+  const digits = String(fallbackDisplay || DEFAULT_ZALO_PHONE).replace(/[^0-9]/g, '');
+  return digits.length >= 8 ? digits : DEFAULT_ZALO_PHONE;
 }
 
 function openExternalChannel(channel, rawUrl) {
@@ -190,8 +193,9 @@ function openExternalChannel(channel, rawUrl) {
     const ua = navigator.userAgent || '';
     const isAndroid = /Android/i.test(ua);
     const isIOS = /iPhone|iPad|iPod/i.test(ua);
-    const qrCode = extractZaloQrCode(targetUrl);
     const phone = extractZaloPhone(targetUrl, state.shopConfig.zaloDisplay);
+    const qrCode =
+      extractZaloQrCode(targetUrl) || (phone === DEFAULT_ZALO_PHONE ? DEFAULT_ZALO_QR_CODE : '');
 
     // Nếu là link nhóm Zalo (zalo.me/g/...) thì mở trực tiếp
     if (/zalo\.me\/g\//i.test(targetUrl)) {
@@ -203,7 +207,7 @@ function openExternalChannel(channel, rawUrl) {
       return;
     }
 
-    // Nếu có mã QR cá nhân (zaloapp.com/qr/p/...) -> deep-link thẳng vào trang cá nhân Zalo
+    // Dùng deep-link Mã QR cá nhân Zalo -> mở thẳng trang nhắn tin trên cả Android & iOS
     if (qrCode) {
       if (isIOS) {
         window.location.href = `zalo://qr/p/${qrCode}`;
@@ -217,13 +221,12 @@ function openExternalChannel(channel, rawUrl) {
       return;
     }
 
-    // Dùng deep-link gốc zalo://conversation?phone=... để tránh trang web zalo.me báo lỗi
+    // Fallback cho số Zalo khác chưa gắn mã QR
     if (isAndroid || isIOS) {
-      window.location.href = `zalo://conversation?phone=${phone}`;
+      window.location.href = targetUrl;
       return;
     }
 
-    // Máy tính: mở thẳng Zalo Web chat với số điện thoại
     window.open(`https://chat.zalo.me/?phone=${phone}`, '_blank', 'noopener,noreferrer');
     return;
   }
@@ -1096,6 +1099,8 @@ function switchAdminTab(tabName) {
     renderShareComposer();
   } else if (tabName === 'settings') {
     syncAiKeyStatusUI();
+    loadTelegramBotStatus();
+    loadZaloWorkerStatus();
   }
 }
 
@@ -2349,9 +2354,485 @@ function wireEvents() {
     showToast('Đã xoá Gemini API Key khỏi trình duyệt.');
   });
 
+  // Phase 2: Telegram Bot Setup & Pairing
+  const renderTelegramBotStatus = (status) => {
+    const pill = document.getElementById('tg-bot-status-pill');
+    const tokenInput = document.getElementById('tg-bot-token');
+    const roundSelect = document.getElementById('tg-round-step');
+    const openLink = document.getElementById('tg-open-bot-link');
+    const unpairBtn = document.getElementById('tg-unpair-btn');
+    const disconnectBtn = document.getElementById('tg-disconnect-btn');
+    const pairBox = document.getElementById('tg-pair-box');
+    const pairCmd = document.getElementById('tg-pair-cmd');
+    const metaHint = document.getElementById('tg-bot-meta-hint');
+
+    if (roundSelect && status.defaultRoundStep) {
+      roundSelect.value = String(status.defaultRoundStep);
+    }
+    if (tokenInput) {
+      tokenInput.value = '';
+      tokenInput.placeholder = status.configured
+        ? 'Đã lưu Bot Token (chỉ nhập nếu muốn đổi Bot mới)'
+        : '123456789:AAH... (dán Token từ BotFather)';
+    }
+
+    if (pill) {
+      if (status.configured && status.ownerPaired) {
+        pill.textContent = `✓ Đang chạy @${status.botUsername || 'Bot'}`;
+        pill.classList.add('is-ready');
+      } else if (status.configured) {
+        pill.textContent = `Chờ ghép Telegram (@${status.botUsername || 'Bot'})`;
+        pill.classList.remove('is-ready');
+      } else {
+        pill.textContent = 'Chưa kích hoạt';
+        pill.classList.remove('is-ready');
+      }
+    }
+
+    if (openLink) {
+      if (status.configured && status.botUsername) {
+        openLink.href = `https://t.me/${status.botUsername}`;
+        openLink.textContent = `Mở @${status.botUsername} ↗`;
+        openLink.hidden = false;
+      } else {
+        openLink.hidden = true;
+      }
+    }
+
+    if (unpairBtn) unpairBtn.hidden = !status.ownerPaired;
+    if (disconnectBtn) disconnectBtn.hidden = !status.configured;
+
+    if (pairBox && pairCmd) {
+      if (status.configured && !status.ownerPaired && status.linkCode) {
+        pairCmd.textContent = `/link ${status.linkCode}`;
+        pairBox.hidden = false;
+      } else {
+        pairBox.hidden = true;
+      }
+    }
+
+    if (metaHint) {
+      if (status.configured && status.ownerPaired) {
+        const aiText = status.hasGeminiKey ? 'Đã đồng bộ Gemini AI' : 'Chưa đồng bộ Gemini AI (hãy bấm Kích hoạt để đồng bộ)';
+        metaHint.textContent = `✓ Đã ghép độc quyền với Telegram: ${status.ownerName || status.ownerChatIdMasked} • ${aiText}.`;
+        metaHint.classList.add('is-success');
+      } else if (status.configured) {
+        metaHint.textContent = 'Bot đã kết nối máy chủ. Hãy copy lệnh /link ở trên và gửi vào Bot trên Telegram để hoàn tất.';
+        metaHint.classList.remove('is-success');
+      } else {
+        metaHint.textContent = 'Chưa gắn Bot. Mở @BotFather → gõ /newbot → copy Token dán vào ô trên rồi bấm Kích hoạt.';
+        metaHint.classList.remove('is-success');
+      }
+    }
+  };
+
+  window.__loadTelegramBotStatus = async () => {
+    if (!auth.currentUser || !isAdminUser(auth.currentUser)) return;
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const res = await fetch('/api/admin/bot-config', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) renderTelegramBotStatus(data);
+    } catch {
+      // Non-fatal
+    }
+  };
+
+  const postTelegramBotConfig = async (payload, triggerBtn) => {
+    if (!auth.currentUser || !isAdminUser(auth.currentUser)) {
+      setAdminAlert('Chỉ tài khoản Chủ Shop mới có thể cấu hình Telegram Bot.');
+      return;
+    }
+    setAdminAlert('');
+    if (triggerBtn) triggerBtn.disabled = true;
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const res = await fetch('/api/admin/bot-config', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Không thể lưu cấu hình Telegram Bot.');
+      }
+      renderTelegramBotStatus(data);
+      showToast(data.message || 'Đã cập nhật cấu hình Telegram Bot!');
+    } catch (err) {
+      setAdminAlert(err.message);
+    } finally {
+      if (triggerBtn) triggerBtn.disabled = false;
+    }
+  };
+
+  document.getElementById('tg-save-bot-btn')?.addEventListener('click', (e) => {
+    const botToken = (document.getElementById('tg-bot-token')?.value || '').trim();
+    const defaultRoundStep = Number(document.getElementById('tg-round-step')?.value || 10000);
+    const localGeminiKey = getSavedGeminiKey();
+    postTelegramBotConfig(
+      {
+        botToken,
+        geminiApiKey: localGeminiKey,
+        defaultRoundStep,
+      },
+      e.currentTarget
+    );
+  });
+
+  document.getElementById('tg-copy-link-cmd-btn')?.addEventListener('click', async () => {
+    const cmd = document.getElementById('tg-pair-cmd')?.textContent?.trim() || '';
+    if (!cmd || cmd.includes('---')) return;
+    await copyTextToClipboard(cmd);
+    showToast(`Đã copy lệnh "${cmd}"! Dán gửi vào Bot Telegram của bạn.`);
+  });
+
+  document.getElementById('tg-unpair-btn')?.addEventListener('click', (e) => {
+    postTelegramBotConfig({ unpairOwner: true }, e.currentTarget);
+  });
+
+  document.getElementById('tg-disconnect-btn')?.addEventListener('click', (e) => {
+    if (!window.confirm('Ngắt kết nối Telegram Bot hiện tại?')) return;
+    postTelegramBotConfig({ disconnectBot: true }, e.currentTarget);
+  });
+
+  // Phase 3: Laptop Zalo Agent 24/7 Setup, Live Status & 1-Click ZIP Download
+  const renderZaloWorkerStatus = (st, preserveInputs = false) => {
+    const pill = document.getElementById('za-status-pill');
+    const srcInput = document.getElementById('za-source-groups');
+    const tgtInput = document.getElementById('za-target-group');
+    const delaySelect = document.getElementById('za-delay-preset');
+    const autoCheck = document.getElementById('za-auto-post');
+    const clearQueueBtn = document.getElementById('za-clear-queue-btn');
+    const metaHint = document.getElementById('za-meta-hint');
+
+    if (!preserveInputs) {
+      if (srcInput && Array.isArray(st.sourceGroupNames)) {
+        srcInput.value = st.sourceGroupNames.join(', ');
+      }
+      if (tgtInput && typeof st.targetGroupName === 'string') {
+        tgtInput.value = st.targetGroupName;
+      }
+      if (autoCheck && typeof st.autoPostZaloGroup === 'boolean') {
+        autoCheck.checked = st.autoPostZaloGroup;
+      }
+      if (delaySelect && st.minDelaySec) {
+        const key = `${st.minDelaySec}-${st.maxDelaySec}`;
+        if (['75-165', '120-240', '45-90'].includes(key)) {
+          delaySelect.value = key;
+        }
+      }
+    }
+
+    if (pill) {
+      if (st.online && st.workerStatus === 'login_required') {
+        pill.textContent = 'Chờ quét QR Zalo phụ';
+        pill.classList.remove('is-ready');
+      } else if (st.online) {
+        pill.textContent = '✓ Laptop đang chạy 24/7';
+        pill.classList.add('is-ready');
+      } else {
+        pill.textContent = 'Chưa bật trên Laptop';
+        pill.classList.remove('is-ready');
+      }
+    }
+
+    if (clearQueueBtn) {
+      const qCount = Number(st.pendingQueueCount) || 0;
+      clearQueueBtn.hidden = qCount <= 0;
+      clearQueueBtn.textContent = `Xoá hàng đợi (${qCount})`;
+    }
+
+    if (metaHint) {
+      const qText =
+        Number(st.pendingQueueCount) > 0
+          ? ` • Hàng đợi chờ đăng: ${st.pendingQueueCount} bài`
+          : '';
+      if (st.online) {
+        metaHint.textContent = `🟢 ${st.workerNote || 'Laptop Zalo Agent đang kết nối trực tuyến'}${qText}.`;
+        metaHint.classList.toggle('is-success', st.workerStatus !== 'login_required');
+      } else {
+        metaHint.textContent = `Điền tên nhóm nguồn & nhóm của bạn → bấm "Tải Bộ Cài Cho Laptop (.zip)" → giải nén và nháy đúp chạy trên Laptop (chỉ quét QR bằng nick Zalo phụ)${qText}.`;
+        metaHint.classList.remove('is-success');
+      }
+    }
+  };
+
+  const collectZaloFormPayload = () => {
+    const rawSources = document.getElementById('za-source-groups')?.value || '';
+    const sourceGroupNames = rawSources
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 2);
+    const targetGroupName = (document.getElementById('za-target-group')?.value || '').trim();
+    const autoPostZaloGroup = Boolean(document.getElementById('za-auto-post')?.checked);
+    const preset = (document.getElementById('za-delay-preset')?.value || '75-165').split('-');
+    const minDelaySec = Number(preset[0]) || 75;
+    const maxDelaySec = Number(preset[1]) || 165;
+    return {
+      sourceGroupNames,
+      targetGroupName,
+      autoPostZaloGroup,
+      minDelaySec,
+      maxDelaySec,
+    };
+  };
+
+  window.__loadZaloWorkerStatus = async () => {
+    if (!auth.currentUser || !isAdminUser(auth.currentUser)) return;
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const res = await fetch('/api/admin/zalo-worker-config', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) renderZaloWorkerStatus(data, false);
+    } catch {
+      // Non-fatal
+    }
+  };
+
+  const postZaloWorkerConfig = async (payload, triggerBtn, preserveInputs = false) => {
+    if (!auth.currentUser || !isAdminUser(auth.currentUser)) {
+      setAdminAlert('Chỉ tài khoản Chủ Shop mới có thể cấu hình Zalo Agent.');
+      return null;
+    }
+    setAdminAlert('');
+    if (triggerBtn) triggerBtn.disabled = true;
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const res = await fetch('/api/admin/zalo-worker-config', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Không thể lưu cấu hình Zalo Agent.');
+      }
+      renderZaloWorkerStatus(data, preserveInputs);
+      if (data.message) showToast(data.message);
+      return data;
+    } catch (err) {
+      setAdminAlert(err.message);
+      return null;
+    } finally {
+      if (triggerBtn) triggerBtn.disabled = false;
+    }
+  };
+
+  document.getElementById('za-save-config-btn')?.addEventListener('click', (e) => {
+    postZaloWorkerConfig(collectZaloFormPayload(), e.currentTarget);
+  });
+
+  document.getElementById('za-download-zip-btn')?.addEventListener('click', async (e) => {
+    if (!auth.currentUser || !isAdminUser(auth.currentUser)) {
+      setAdminAlert('Vui lòng đăng nhập Gmail Chủ Shop trước khi tải bộ cài.');
+      return;
+    }
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    setAdminAlert('');
+    try {
+      // Save current group inputs first so server matches immediately
+      await postZaloWorkerConfig(collectZaloFormPayload(), null);
+      const token = await auth.currentUser.getIdToken();
+      const res = await fetch('/api/admin/zalo-agent.zip', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || 'Không thể tải bộ cài .zip.');
+      }
+      const blob = await res.blob();
+      const dlUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = dlUrl;
+      a.download = 'khoacc-zalo-agent.zip';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(dlUrl), 5000);
+      showToast('Đã tải khoacc-zalo-agent.zip! Giải nén trên Laptop rồi chạy 1-CAI-DAT-LAN-DAU.bat.');
+    } catch (err) {
+      setAdminAlert(err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById('za-test-capture-btn')?.addEventListener('click', (e) => {
+    postZaloWorkerConfig({ requestTestCapture: true }, e.currentTarget, true);
+  });
+
+  document.getElementById('za-clear-queue-btn')?.addEventListener('click', (e) => {
+    postZaloWorkerConfig({ clearQueue: true }, e.currentTarget, true);
+  });
+
+  document.getElementById('enqueue-zalo-post-btn')?.addEventListener('click', async (e) => {
+    if (!auth.currentUser || !isAdminUser(auth.currentUser)) {
+      setAdminAlert('Chỉ tài khoản Chủ Shop mới có thể đẩy bài tự động.');
+      return;
+    }
+    const acc =
+      state.accounts.find((a) => a.id === state.activeShareAccountId) || state.accounts[0];
+    if (!acc?.id) return;
+
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    setAdminAlert('');
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const res = await fetch('/api/admin/zalo-worker-enqueue', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ accountId: acc.id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Không thể đưa vào hàng đợi Nhóm Zalo.');
+      }
+      showToast(data.message || `Đã xếp hàng đăng Mã #${acc.code} vào Nhóm Zalo!`);
+    } catch (err) {
+      setAdminAlert(err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   document.getElementById('account-editor-form')?.addEventListener('submit', handleSaveAccount);
   document.getElementById('shop-settings-form')?.addEventListener('submit', handleSaveSettings);
 }
+
+function loadTelegramBotStatus() {
+  if (typeof window.__loadTelegramBotStatus === 'function') {
+    window.__loadTelegramBotStatus();
+  }
+}
+
+function loadZaloWorkerStatus() {
+  if (typeof window.__loadZaloWorkerStatus === 'function') {
+    window.__loadZaloWorkerStatus();
+  }
+}
+
+function formatLedgerMoney(n) {
+  const v = Math.round(Number(n) || 0);
+  return `${v.toLocaleString('vi-VN')}đ`;
+}
+
+let cachedLedgerItems = [];
+
+async function loadAdminLedger() {
+  if (!auth.currentUser || !isAdminUser(auth.currentUser)) return;
+  const card = document.getElementById('admin-ledger-card');
+  if (!card) return;
+  try {
+    const token = await auth.currentUser.getIdToken();
+    const res = await fetch('/api/admin/ledger', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return;
+
+    const s = data.summary || {};
+    const fmtBucket = (prefix, b) => {
+      const valEl = document.getElementById(`ledger-${prefix}-profit`);
+      const metaEl = document.getElementById(`ledger-${prefix}-meta`);
+      const prof = Number(b?.profit) || 0;
+      if (valEl) valEl.textContent = `${prof > 0 ? '+' : ''}${formatLedgerMoney(prof)}`;
+      if (metaEl) metaEl.textContent = `${Number(b?.soldCount) || 0} acc • Thu ${formatLedgerMoney(b?.revenue)}`;
+    };
+    fmtBucket('today', s.today);
+    fmtBucket('week', s.week);
+    fmtBucket('month', s.month);
+
+    const staleEl = document.getElementById('ledger-stale-count');
+    const availEl = document.getElementById('ledger-avail-meta');
+    if (staleEl) staleEl.textContent = String(Number(s.staleCount) || 0);
+    if (availEl) availEl.textContent = `${Number(s.availCount) || 0} còn hàng`;
+
+    cachedLedgerItems = Array.isArray(data.items) ? data.items : [];
+    const sel = document.getElementById('ledger-acc-select');
+    if (sel) {
+      const prevVal = sel.value;
+      sel.innerHTML =
+        '<option value="">Chọn mã acc để nhập/sửa giá gốc…</option>' +
+        cachedLedgerItems
+          .map(
+            (it) =>
+              `<option value="${escapeHtml(it.accountId)}">#${escapeHtml(it.code)} — Bán ${formatLedgerMoney(it.sellPrice)}${
+                it.costPrice > 0 ? ` • Gốc ${formatLedgerMoney(it.costPrice)}` : ''
+              }${it.isStale ? ` (Tồn ${it.ageDays}d)` : ''}</option>`
+          )
+          .join('');
+      if (prevVal) sel.value = prevVal;
+    }
+  } catch {
+    // Non-fatal
+  }
+}
+
+document.getElementById('refresh-ledger-btn')?.addEventListener('click', () => {
+  loadAdminLedger();
+});
+
+document.getElementById('ledger-acc-select')?.addEventListener('change', (e) => {
+  const id = e.currentTarget.value;
+  const found = cachedLedgerItems.find((x) => x.accountId === id);
+  const input = document.getElementById('ledger-cost-input');
+  if (input) input.value = found && found.costPrice > 0 ? String(found.costPrice) : '';
+});
+
+document.getElementById('save-ledger-cost-btn')?.addEventListener('click', async (e) => {
+  if (!auth.currentUser || !isAdminUser(auth.currentUser)) return;
+  const sel = document.getElementById('ledger-acc-select');
+  const input = document.getElementById('ledger-cost-input');
+  const msgEl = document.getElementById('admin-ledger-msg');
+  const accountId = sel?.value || '';
+  if (!accountId) {
+    showToast('Vui lòng chọn mã acc trước.');
+    return;
+  }
+  const costPrice = Math.max(0, Math.round(Number(input?.value) || 0));
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try {
+    const token = await auth.currentUser.getIdToken();
+    const res = await fetch(`/api/admin/ledger/${encodeURIComponent(accountId)}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ costPrice }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Không thể lưu giá gốc.');
+    if (msgEl) {
+      msgEl.hidden = false;
+      msgEl.textContent = `Đã lưu giá gốc bí mật ${formatLedgerMoney(data.costPrice)} (Lãi dự kiến: ${
+        data.profit >= 0 ? '+' : ''
+      }${formatLedgerMoney(data.profit)}).`;
+    }
+    showToast('Đã lưu giá gốc & tính lại lãi ròng!');
+    await loadAdminLedger();
+  } catch (err) {
+    setAdminAlert(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 // Initialize app
 applyShopBranding();
@@ -2362,4 +2843,7 @@ onAuthStateChanged(auth, (user) => {
   state.user = user;
   updateAdminAuthUI();
   attachRealtimeListeners(user);
+  if (user && isAdminUser(user)) {
+    loadAdminLedger();
+  }
 });

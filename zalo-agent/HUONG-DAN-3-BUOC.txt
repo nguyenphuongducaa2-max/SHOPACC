@@ -1,0 +1,30 @@
+====================================================================
+  HƯỚNG DẪN CHẠY ZALO AGENT 24/7 TRÊN LAPTOP (KHO ACC NGUYỄN ĐỨC)
+====================================================================
+
+NGUYÊN TẮC AN TOÀN SỐ 1:
+- CHỈ DÙNG NICK ZALO PHỤ để quét mã QR trên cửa sổ trình duyệt của Agent.
+- Nick Zalo phụ cần được mời sẵn vào:
+  (1) Nhóm Zalo nguồn tổng
+  (2) Nhóm Zalo bán hàng của bạn (Box Zalo Kho Acc Nguyễn Đức)
+- Tuyệt đối KHÔNG đăng nhập nick Zalo chính (0374173848) vào công cụ tự động.
+
+3 BƯỚC KHỞI CHẠY TRÊN LAPTOP WINDOWS:
+--------------------------------------------------------------------
+Bước 1: Giải nén toàn bộ thư mục này ra ổ đĩa (ví dụ Desktop\khoacc-zalo-agent).
+        (File config.json bên trong đã được điền sẵn khóa kết nối riêng của shop bạn).
+
+Bước 2: Nháy đúp vào file "1-CAI-DAT-LAN-DAU.bat"
+        - Nếu máy chưa có Node.js, cửa sổ sẽ tự mở trang https://nodejs.org để bạn tải bản LTS (bấm Next liên tục 1 phút là xong, rồi chạy lại file 1-CAI-DAT-LAN-DAU.bat).
+
+Bước 3: Nháy đúp vào file "2-CHAY-ZALO-AGENT-24-7.bat"
+        - Một cửa sổ Chrome Zalo Web riêng sẽ bật lên.
+        - Lần đầu tiên: Mở điện thoại có đăng nhập NICK ZALO PHỤ -> quét mã QR.
+        - Các lần sau: Phiên đăng nhập tự lưu trong thư mục zalo-profile, không cần quét lại.
+
+MẸO GIỮ LAPTOP CHẠY 24/7 KHÔNG BỊ NGỦ (SLEEP):
+--------------------------------------------------------------------
+- Vào Windows Settings -> System -> Power & battery (hoặc Power & sleep)
+- Ở dòng "When plugged in, put my device to sleep after": chọn "Never" (Không bao giờ).
+- Bạn có thể giảm độ sáng màn hình xuống thấp nhất nhưng KHÔNG gập hẳn nắp máy (hoặc chỉnh "Choose what closing the lid does" -> "Do nothing" khi cắm sạc).
+- Khi muốn đổi tên nhóm nguồn hoặc nhóm nhận bài, bạn chỉ cần sửa ngay trên Web Admin -> Cài đặt & AI, Laptop sẽ tự cập nhật sau 8 giây mà không cần tải lại file!

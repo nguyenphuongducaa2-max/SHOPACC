@@ -22,3 +22,8 @@ node_modules/
 /.wget-hsts
 /.gitconfig
 /nguyenphuongducaa2-max/
+/zalo-agent/node_modules/
+/zalo-agent/zalo-profile/
+/zalo-agent/tmp-post/
+/zalo-agent/config.json
+/zalo-agent/seen.json

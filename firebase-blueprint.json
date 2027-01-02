@@ -221,6 +221,91 @@
         }
       },
       "required": ["index"]
+    },
+    "BotConfig": {
+      "title": "Telegram & Laptop Zalo Agent Configuration",
+      "description": "Server-owned Telegram bot secrets (doc: telegram) and Laptop Zalo Agent worker secrets/settings (doc: zalo_worker). Managed exclusively by server.js via Admin SDK.",
+      "type": "object",
+      "properties": {
+        "botToken": { "type": "string", "description": "Telegram BotFather HTTP API token.", "maxLength": 200 },
+        "botUsername": { "type": "string", "description": "Telegram bot username.", "maxLength": 80 },
+        "webhookSecret": { "type": "string", "description": "Random secret verified on X-Telegram-Bot-Api-Secret-Token header.", "maxLength": 128 },
+        "ownerChatId": { "type": "string", "description": "Whitelisted Telegram chat/user ID of the shop owner.", "maxLength": 64 },
+        "ownerName": { "type": "string", "description": "Display name of paired Telegram owner.", "maxLength": 120 },
+        "linkCode": { "type": "string", "description": "One-time pairing code used with /link command to bind ownerChatId.", "maxLength": 32 },
+        "geminiApiKey": { "type": "string", "description": "Gemini API key used server-side for screenshot OCR.", "maxLength": 200 },
+        "defaultRoundStep": { "type": "number", "description": "Default selling price rounding step in VND (1000, 10000, or 50000)." },
+        "workerSecret": { "type": "string", "description": "Bearer token authenticating the 24/7 Laptop Zalo Agent.", "maxLength": 128 },
+        "sourceGroupNames": { "type": "array", "description": "Zalo wholesale group names to watch automatically." },
+        "targetGroupName": { "type": "string", "description": "Owner's Zalo group name for auto-posting approved listings.", "maxLength": 160 },
+        "autoPostZaloGroup": { "type": "boolean", "description": "Whether approved listings are queued for auto-posting to targetGroupName." },
+        "minDelaySec": { "type": "number", "description": "Minimum anti-spam delay in seconds between Zalo group posts." },
+        "maxDelaySec": { "type": "number", "description": "Maximum anti-spam delay in seconds between Zalo group posts." },
+        "workerStatus": { "type": "string", "description": "Latest reported state of Laptop Zalo Agent (offline, login_required, listening, posting).", "maxLength": 60 },
+        "workerNote": { "type": "string", "description": "Latest human-readable status message from Laptop Zalo Agent.", "maxLength": 300 },
+        "lastHeartbeatAt": { "type": "string", "description": "Firestore timestamp of latest Laptop Zalo Agent poll." },
+        "lastOfflineAlertAt": { "type": "string", "description": "Firestore timestamp of latest 5-minute offline alert sent to Telegram." },
+        "updatedAt": { "type": "string", "description": "Firestore timestamp when bot config was last updated." }
+      },
+      "required": ["updatedAt"]
+    },
+    "BotDraft": {
+      "title": "Pending Account Intake Draft",
+      "description": "Server-owned temporary draft holding uploaded HD images, source cost, and AI-extracted fields while awaiting 1-tap approval in Telegram.",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string", "description": "Owner Telegram chat ID.", "maxLength": 64 },
+        "mediaGroupId": { "type": "string", "description": "Optional Telegram media_group_id for grouping multi-photo albums.", "maxLength": 80 },
+        "sourceOrigin": { "type": "string", "description": "Origin of intake: telegram or zalo_source.", "maxLength": 32 },
+        "sourceGroupName": { "type": "string", "description": "Wholesale Zalo group name when captured by Laptop Zalo Agent.", "maxLength": 160 },
+        "sourceHash": { "type": "string", "description": "Deduplication fingerprint for wholesale Zalo posts.", "maxLength": 128 },
+        "imageSig": { "type": "string", "description": "Perceptual 64-bit dHash hex signature for visual duplicate detection across source groups.", "maxLength": 32 },
+        "imageUrls": { "type": "array", "description": "Uploaded HD /api/images/... URLs (up to 7)." },
+        "costPrice": { "type": "number", "description": "Parsed source cost price in VND." },
+        "sourceNote": { "type": "string", "description": "Original caption/note from wholesale source or owner.", "maxLength": 500 },
+        "aiData": { "type": "object", "description": "Structured Liên Quân specs extracted by Gemini Vision." },
+        "status": { "type": "string", "description": "Draft lifecycle state: collecting, ready, awaiting_custom_price, published, cancelled.", "maxLength": 32 },
+        "updatedAt": { "type": "string", "description": "Firestore timestamp when draft was last updated." }
+      },
+      "required": ["chatId", "status", "updatedAt"]
+    },
+    "ZaloPostJob": {
+      "title": "Queued Outgoing Zalo Group Post",
+      "description": "Server-owned queue job consumed by Laptop Zalo Agent with random 1–3 minute anti-spam pacing.",
+      "type": "object",
+      "properties": {
+        "accountId": { "type": "string", "description": "Firestore document ID of published account.", "maxLength": 128 },
+        "code": { "type": "string", "description": "Published account code (e.g. LQ-06).", "maxLength": 24 },
+        "targetGroupName": { "type": "string", "description": "Target Zalo group title to post into.", "maxLength": 160 },
+        "zaloText": { "type": "string", "description": "Formatted Zalo group post body.", "maxLength": 3000 },
+        "imageUrls": { "type": "array", "description": "HD /api/images/... URLs to attach (up to 6)." },
+        "status": { "type": "string", "description": "Job status: pending, processing, posted, failed.", "maxLength": 24 },
+        "scheduledAt": { "type": "string", "description": "Earliest Firestore timestamp when worker may execute this post (anti-spam spacing)." },
+        "errorMessage": { "type": "string", "description": "Optional failure reason if posting failed.", "maxLength": 400 },
+        "createdAt": { "type": "string", "description": "Firestore timestamp when queued." },
+        "updatedAt": { "type": "string", "description": "Firestore timestamp when last updated." }
+      },
+      "required": ["code", "zaloText", "imageUrls", "status", "scheduledAt", "createdAt", "updatedAt"]
+    },
+    "AccountLedger": {
+      "title": "Admin-Only Account Cost & Profit Ledger",
+      "description": "Server-owned confidential costPrice, source group reference, perceptual image signature, and profit/sold tracking. Never exposed to public catalog.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "description": "Published account code (e.g. LQ-17).", "maxLength": 24 },
+        "costPrice": { "type": "number", "description": "Secret wholesale cost price in VND." },
+        "sellPrice": { "type": "number", "description": "Selling price in VND." },
+        "profit": { "type": "number", "description": "Computed profit in VND (sellPrice - costPrice when costPrice > 0)." },
+        "sourceOrigin": { "type": "string", "description": "Origin: telegram, zalo_source, or web_admin.", "maxLength": 32 },
+        "sourceGroupName": { "type": "string", "description": "Wholesale Zalo group name if sourced via agent.", "maxLength": 160 },
+        "sourceNote": { "type": "string", "description": "Original note from source.", "maxLength": 500 },
+        "imageSig": { "type": "string", "description": "Perceptual 64-bit dHash hex signature for visual duplicate detection across groups.", "maxLength": 32 },
+        "status": { "type": "string", "description": "Mirrored account status: available, reserved, or sold.", "maxLength": 24 },
+        "publishedAt": { "type": "string", "description": "Firestore timestamp when published." },
+        "soldAt": { "type": "string", "description": "Firestore timestamp when marked sold (null if unsold)." },
+        "updatedAt": { "type": "string", "description": "Firestore timestamp when last updated." }
+      },
+      "required": ["code", "costPrice", "sellPrice", "status", "updatedAt"]
     }
   },
   "firestore": {
@@ -239,6 +324,22 @@
     "/account_images/{imageId}/chunks/{chunkId}": {
       "schema": "AccountImageChunk",
       "description": "Server-owned binary chunks for HD images > 750 KiB."
+    },
+    "/bot_config/{configId}": {
+      "schema": "BotConfig",
+      "description": "Server-owned Telegram bot & Laptop Zalo Agent secrets and state (all direct client reads/writes denied)."
+    },
+    "/bot_drafts/{draftId}": {
+      "schema": "BotDraft",
+      "description": "Server-owned temporary intake drafts awaiting 1-tap approval (all direct client reads/writes denied)."
+    },
+    "/zalo_post_queue/{jobId}": {
+      "schema": "ZaloPostJob",
+      "description": "Server-owned outgoing Zalo group post queue consumed by Laptop Zalo Agent (all direct client reads/writes denied)."
+    },
+    "/account_ledger/{accountId}": {
+      "schema": "AccountLedger",
+      "description": "Server-owned confidential cost price, profit, source group, and imageSig ledger (all direct client reads/writes denied)."
     }
   }
 }

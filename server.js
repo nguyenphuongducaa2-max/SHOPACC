@@ -6,6 +6,8 @@ import express from 'express';
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { registerTelegramBotRoutes } from './telegram-bot.js';
+import { registerZaloBridgeRoutes } from './zalo-bridge.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -464,6 +466,93 @@ function toNodeBuffer(val) {
   return null;
 }
 
+async function saveImageBuffer(buf, ownerId) {
+  if (!Buffer.isBuffer(buf) || buf.length === 0) {
+    throw new Error('Không nhận được dữ liệu hình ảnh.');
+  }
+  if (buf.length > MAX_IMAGE_BYTES) {
+    throw new Error('Ảnh vượt quá giới hạn tối đa 3 MB.');
+  }
+  const mimeType = detectImageMime(buf);
+  if (!mimeType) {
+    throw new Error('Chỉ hỗ trợ ảnh định dạng JPG, PNG hoặc WebP hợp lệ.');
+  }
+
+  const imageId = `img_${crypto.randomBytes(10).toString('hex')}`;
+  const docRef = adminDb.collection('account_images').doc(imageId);
+  const nowTs = Timestamp.now();
+
+  if (buf.length <= FIRESTORE_CHUNK_BYTES) {
+    await docRef.set({
+      mimeType,
+      size: buf.length,
+      chunkCount: 1,
+      data: buf,
+      ownerId: String(ownerId || 'admin').slice(0, 128),
+      createdAt: nowTs,
+    });
+  } else {
+    const chunkCount = Math.ceil(buf.length / FIRESTORE_CHUNK_BYTES);
+    const batch = adminDb.batch();
+    batch.set(docRef, {
+      mimeType,
+      size: buf.length,
+      chunkCount,
+      ownerId: String(ownerId || 'admin').slice(0, 128),
+      createdAt: nowTs,
+    });
+    for (let i = 0; i < chunkCount; i++) {
+      const start = i * FIRESTORE_CHUNK_BYTES;
+      const end = Math.min(start + FIRESTORE_CHUNK_BYTES, buf.length);
+      batch.set(docRef.collection('chunks').doc(String(i)), {
+        index: i,
+        data: buf.subarray(start, end),
+      });
+    }
+    await batch.commit();
+  }
+
+  cacheSetImage(imageId, { mimeType, buffer: buf });
+  return {
+    url: `/api/images/${imageId}`,
+    mimeType,
+    bytes: buf.length,
+  };
+}
+
+async function loadImageEntry(imageId) {
+  let entry = cacheGetImage(imageId);
+  if (entry) return entry;
+
+  const docRef = adminDb.collection('account_images').doc(imageId);
+  const snap = await docRef.get();
+  if (!snap.exists) return null;
+
+  const meta = snap.data() || {};
+  const mimeType = ['image/jpeg', 'image/png', 'image/webp'].includes(meta.mimeType)
+    ? meta.mimeType
+    : 'image/jpeg';
+
+  let buffer = null;
+  const chunkCount = Number(meta.chunkCount) || 1;
+  if (chunkCount <= 1) {
+    buffer = toNodeBuffer(meta.data);
+  } else {
+    const chunksSnap = await docRef.collection('chunks').orderBy('index', 'asc').get();
+    const parts = chunksSnap.docs
+      .map((d) => toNodeBuffer(d.data()?.data))
+      .filter(Boolean);
+    if (parts.length === chunkCount) {
+      buffer = Buffer.concat(parts);
+    }
+  }
+
+  if (!buffer || buffer.length === 0) return null;
+  entry = { mimeType, buffer };
+  cacheSetImage(imageId, entry);
+  return entry;
+}
+
 app.post(
   '/api/admin/upload-image',
   express.raw({
@@ -491,46 +580,8 @@ app.post(
     }
 
     try {
-      const imageId = `img_${crypto.randomBytes(10).toString('hex')}`;
-      const docRef = adminDb.collection('account_images').doc(imageId);
-      const nowTs = Timestamp.now();
-
-      if (buf.length <= FIRESTORE_CHUNK_BYTES) {
-        await docRef.set({
-          mimeType,
-          size: buf.length,
-          chunkCount: 1,
-          data: buf,
-          ownerId: adminUser.uid,
-          createdAt: nowTs,
-        });
-      } else {
-        const chunkCount = Math.ceil(buf.length / FIRESTORE_CHUNK_BYTES);
-        const batch = adminDb.batch();
-        batch.set(docRef, {
-          mimeType,
-          size: buf.length,
-          chunkCount,
-          ownerId: adminUser.uid,
-          createdAt: nowTs,
-        });
-        for (let i = 0; i < chunkCount; i++) {
-          const start = i * FIRESTORE_CHUNK_BYTES;
-          const end = Math.min(start + FIRESTORE_CHUNK_BYTES, buf.length);
-          batch.set(docRef.collection('chunks').doc(String(i)), {
-            index: i,
-            data: buf.subarray(start, end),
-          });
-        }
-        await batch.commit();
-      }
-
-      cacheSetImage(imageId, { mimeType, buffer: buf });
-      res.json({
-        url: `/api/images/${imageId}`,
-        mimeType,
-        bytes: buf.length,
-      });
+      const saved = await saveImageBuffer(buf, adminUser.uid);
+      res.json(saved);
     } catch (err) {
       console.error('Error uploading image:', err);
       res.status(500).json({ error: 'Không thể lưu ảnh chất lượng cao lúc này. Vui lòng thử lại.' });
@@ -546,39 +597,10 @@ app.get('/api/images/:imageId', async (req, res) => {
   }
 
   try {
-    let entry = cacheGetImage(imageId);
+    const entry = await loadImageEntry(imageId);
     if (!entry) {
-      const docRef = adminDb.collection('account_images').doc(imageId);
-      const snap = await docRef.get();
-      if (!snap.exists) {
-        res.status(404).send('Image not found');
-        return;
-      }
-      const meta = snap.data() || {};
-      const mimeType = ['image/jpeg', 'image/png', 'image/webp'].includes(meta.mimeType)
-        ? meta.mimeType
-        : 'image/jpeg';
-
-      let buffer = null;
-      const chunkCount = Number(meta.chunkCount) || 1;
-      if (chunkCount <= 1) {
-        buffer = toNodeBuffer(meta.data);
-      } else {
-        const chunksSnap = await docRef.collection('chunks').orderBy('index', 'asc').get();
-        const parts = chunksSnap.docs
-          .map((d) => toNodeBuffer(d.data()?.data))
-          .filter(Boolean);
-        if (parts.length === chunkCount) {
-          buffer = Buffer.concat(parts);
-        }
-      }
-
-      if (!buffer || buffer.length === 0) {
-        res.status(404).send('Image data missing');
-        return;
-      }
-      entry = { mimeType, buffer };
-      cacheSetImage(imageId, entry);
+      res.status(404).send('Image not found');
+      return;
     }
 
     res.setHeader('Content-Type', entry.mimeType);
@@ -590,6 +612,34 @@ app.get('/api/images/:imageId', async (req, res) => {
     console.error('Error serving /api/images:', err);
     res.status(500).send('Failed to load image');
   }
+});
+
+// Phase 2 & 3: Telegram Bot Webhook + Laptop Zalo Agent 24/7 Bridge APIs
+app.use('/api/admin/bot-config', express.json({ limit: '128kb' }));
+app.use('/api/admin/zalo-worker-config', express.json({ limit: '128kb' }));
+app.use('/api/admin/zalo-worker-enqueue', express.json({ limit: '128kb' }));
+app.use('/api/admin/ledger', express.json({ limit: '128kb' }));
+app.use('/api/telegram/webhook', express.json({ limit: '1mb' }));
+app.use('/api/zalo-worker/poll', express.json({ limit: '128kb' }));
+app.use('/api/zalo-worker/jobs', express.json({ limit: '128kb' }));
+app.use('/api/zalo-worker/source-sold', express.json({ limit: '128kb' }));
+app.use('/api/zalo-worker/intake', express.json({ limit: '20mb' }));
+
+const telegramBridge = registerTelegramBotRoutes({
+  app,
+  adminDb,
+  verifyAdminRequest,
+  saveImageBuffer,
+  loadImageEntry,
+  defaultShopConfig: DEFAULT_SHOP_CONFIG,
+});
+
+registerZaloBridgeRoutes({
+  app,
+  baseDir: __dirname,
+  adminDb,
+  verifyAdminRequest,
+  telegramBridge,
 });
 
 app.use(

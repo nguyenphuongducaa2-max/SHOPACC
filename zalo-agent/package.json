@@ -1,0 +1,13 @@
+{
+  "name": "khoacc-zalo-agent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zalo Listener & Auto-Poster 24/7 cho Kho Acc Nguyen Duc (Giai doan 3)",
+  "type": "module",
+  "scripts": {
+    "start": "node agent.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.51.0"
+  }
+}

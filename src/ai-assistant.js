@@ -346,28 +346,8 @@ export function buildAccountDirectUrl(code, origin = window.location.origin) {
 }
 
 export function buildZaloGroupPost(acc, shopConfig, origin = window.location.origin) {
-  const link = buildAccountDirectUrl(acc.code, origin);
-  const skinsLine =
-    Array.isArray(acc.highlightSkins) && acc.highlightSkins.length > 0
-      ? `✨ Skin nổi bật: ${acc.highlightSkins.slice(0, 5).join(', ')}\n`
-      : '';
-  const descLine = acc.description ? `📝 ${acc.description}\n` : '';
-  const oldPriceText =
-    acc.originalPrice > acc.price ? ` (Giá gốc ${fmtPrice(acc.originalPrice)})` : '';
-
-  return [
-    `🔥 LÊN SÓNG ACC #${acc.code} | Rank ${acc.rank}`,
-    `• ${acc.title}`,
-    `• ${acc.heroesCount} Tướng | ${acc.skinsCount} Skin | Ngọc ${acc.arcanaLevel} | WR ${acc.winRate}%`,
-    `• Tình trạng: ${acc.loginType}`,
-    skinsLine ? skinsLine.trimEnd() : null,
-    descLine ? descLine.trimEnd() : null,
-    `💰 Giá chốt: ${fmtPrice(acc.price)}${oldPriceText}`,
-    `📸 Xem full ảnh HD Zoom 2x: ${link}`,
-    `👉 Chốt nhanh mã #${acc.code} nhắn Zalo: ${shopConfig.zaloDisplay}`,
-  ]
-    .filter(Boolean)
-    .join('\n');
+  const codeDisplay = String(acc.code || '').replace(/-/g, ' ').trim();
+  return `#${codeDisplay}: ${formatShortPrice(acc.price)}`;
 }
 
 const ZALO_GROUP_BOX_URL = 'https://zalo.me/g/xqubxkelichrxggpfvsh';
@@ -387,20 +367,15 @@ export function formatShortPrice(val) {
 }
 
 export function buildFacebookPost(acc, shopConfig, origin = window.location.origin) {
-  const link = buildAccountDirectUrl(acc.code, origin);
-  const zaloPhone = String(shopConfig.zaloDisplay || '0374173848').replace(/[^0-9]/g, '') || '0374173848';
+  const baseUrl = String(origin || 'https://nguyenduc-lienquan.cloud.run').replace(/\/+$/, '');
+  const digits = String(shopConfig.zaloDisplay || '0374173848').replace(/[^0-9]/g, '') || '0374173848';
+  const zaloPhone = digits.length === 10 ? `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}` : digits;
 
   return [
-    `⚡ MÃ #${acc.code} ⚡ - #${formatShortPrice(acc.price)}`,
+    `#${acc.code} ⚡ - #${formatShortPrice(acc.price)} - ⚡${acc.skinsCount} Skin`,
     '',
-    `🎮 Thông số chi tiết:`,
-    `- Bậc Rank: ${acc.rank} (Tỉ lệ thắng ${acc.winRate}%)`,
-    `- Sở hữu: ${acc.heroesCount} Tướng • ${acc.skinsCount} Trang phục`,
-    '',
-    `🔎 Soi full ảnh HD sắc nét tại: ${link}`,
+    `🔎 Xem Full kho acc: ${baseUrl}`,
     `🔎 Box Zalo: ${ZALO_GROUP_BOX_URL}`,
-    `📩 Zalo ${zaloPhone}`,
-    '',
-    '#LienQuanMobile #KhoAccNguyenDuc #AccLienQuan',
+    `📩 SDT / Zalo ${zaloPhone}`,
   ].join('\n');
 }

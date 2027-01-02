@@ -38,6 +38,11 @@ rules_version = '2';
 //    - Server-owned binary HD image storage written exclusively by server.js (Admin SDK after verifyIdToken + admin check)
 //      and served via GET /api/images/:imageId. All direct client reads and writes are denied.
 //
+// 4. Collection bot_config/{configId}, bot_drafts/{draftId}, zalo_post_queue/{jobId}, and account_ledger/{accountId}:
+//    - Server-owned Telegram Bot & Laptop Zalo Agent secrets, temporary intake drafts, outgoing Zalo group post queue,
+//      and secret costPrice/profit/source ledger managed exclusively by server.js (Admin SDK).
+//      All direct client reads and writes are denied.
+//
 // Access Matrix:
 // - accounts/{accountId}:
 //   - get, list: any signed-in user (isAuthenticated(); public PII-free game catalog records; unauthenticated visitors read via server.js /api/catalog)
@@ -51,6 +56,8 @@ rules_version = '2';
 //   - update: verified shop admin (isAdmin()) on configId == 'main' with immutable ['ownerId', 'createdAt'], schema/bounds check, and updatedAt == request.time
 //   - delete: denied (false)
 // - account_images/{imageId} & account_images/{imageId}/chunks/{chunkId}:
+//   - read, write: denied (false; server-owned via Admin SDK only)
+// - bot_config/{configId}, bot_drafts/{draftId}, zalo_post_queue/{jobId}, & account_ledger/{accountId}:
 //   - read, write: denied (false; server-owned via Admin SDK only)
 
 service cloud.firestore {
@@ -280,6 +287,22 @@ service cloud.firestore {
       match /chunks/{chunkId} {
         allow read, write: if false;
       }
+    }
+
+    match /bot_config/{configId} {
+      allow read, write: if false;
+    }
+
+    match /bot_drafts/{draftId} {
+      allow read, write: if false;
+    }
+
+    match /zalo_post_queue/{jobId} {
+      allow read, write: if false;
+    }
+
+    match /account_ledger/{accountId} {
+      allow read, write: if false;
     }
   }
 }
